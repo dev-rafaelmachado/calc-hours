@@ -65,13 +65,13 @@ contra um Supabase que não seja local, então nunca grava em produção.
 ## Organização
 
 - `lib/domain/`: regras puras (pareamento de batidas, semana, previsão, mês,
-  remuneração, simulador, análise do período). `parity.test.ts` compara com
+  remuneração, simulador, feriados nacionais, análise do período). `parity.test.ts` compara com
   saídas das regras do app antigo em Python, guardadas num fixture congelado.
 - `lib/insights.ts`: frases da Análise ("O que os dados dizem").
 - `lib/data/`: acesso ao Supabase. Toda leitura e Server Action passa por
   `requireUser()`; o `proxy.ts` só renova a sessão e redireciona.
-- `app/actions.ts`: Server Actions (bater ponto, editar batidas, dia, ajustes,
-  importação CSV).
+- `app/actions.ts`: Server Actions (bater ponto, editar batidas, dia e sua
+  observação, ajustes, importações).
 - `app/(app)/`: telas Hoje, Semana, Mês, Análise, Registros e Ajustes.
 - `lib/report/` + `app/api/export/`: relatório Excel, CSVs do mês e backup
   completo em JSON (Ajustes → Backup).
@@ -83,6 +83,11 @@ contra um Supabase que não seja local, então nunca grava em produção.
 - Número ímpar de batidas hoje = intervalo aberto até agora. Num dia passado =
   "incompleto": só os pares fechados contam.
 - Feriado zera a meta do dia e as horas dele não contam.
+- Feriado nacional (as nove datas fixas e a Sexta-feira Santa, em
+  `lib/domain/holidays.ts`) vale sozinho a partir de dezembro de 2026; antes
+  disso só conta o que foi marcado à mão, para não mexer em mês fechado.
+  Carnaval e Corpus Christi continuam manuais. Uma linha gravada em `work_days`
+  sempre vence: feriado nacional trabalhado é uma linha com `is_holiday = false`.
 - A compensação que o plano da semana tenta repor é o saldo do mês até a
   véspera da semana: meta dos dias úteis desde o dia 1º menos o trabalhado. Hora
   extra abate falta, dia útil sem batida conta como falta e o saldo zera na
