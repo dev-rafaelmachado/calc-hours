@@ -51,3 +51,17 @@ test("the day sheet walks from day to day and suggests the next punch", async ({
   await page.goto(`/registros?m=${today().slice(0, 7)}&d=${today()}`)
   await expect(sheet.getByRole("button", { name: "Próximo dia" })).toBeDisabled()
 })
+
+test("the account menu on a phone leads to Ajustes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+  // Ajustes is not in the bottom bar, so this menu is the only way there.
+  const settings = page.getByRole("menuitem", { name: "Ajustes" })
+  await expect(async () => {
+    if (!(await settings.isVisible())) await page.getByRole("button", { name: "Menu da conta" }).click()
+    await expect(settings).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await settings.click()
+  await expect(page).toHaveURL(/\/config$/)
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible()
+})
