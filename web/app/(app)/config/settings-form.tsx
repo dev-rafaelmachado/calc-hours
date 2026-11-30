@@ -11,14 +11,10 @@ import { Label } from "@/components/ui/label"
 
 export interface SettingsFormValues {
   dayTargetHours: number
-  valorBase: number
-  valorHora: number
-  valorBonus: number
-  valorAuxTransporte: number
   pixKey: string
 }
 
-function Field({
+export function Field({
   id,
   label,
   hint,
@@ -65,38 +61,11 @@ export function SettingsForm({ values }: { values: SettingsFormValues }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Remuneração</CardTitle>
-          <CardDescription>Usada na prévia do mês e no relatório Excel da nota fiscal.</CardDescription>
+          <CardTitle>Nota fiscal</CardTitle>
+          <CardDescription>Vai no relatório mensal, junto do valor da nota.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          <Field id="valorBase" label="Valor base mensal (R$)" type="number" step="0.01" min="0" defaultValue={values.valorBase} />
-          <Field
-            id="valorHora"
-            label="Valor por hora (R$)"
-            hint="Soma por hora extra e desconta por hora faltante no mês."
-            type="number"
-            step="0.01"
-            min="0"
-            defaultValue={values.valorHora}
-          />
-          <Field id="valorBonus" label="Bônus por meta (R$)" type="number" step="0.01" min="0" defaultValue={values.valorBonus} />
-          <Field
-            id="valorAuxTransporte"
-            label="Auxílio-transporte por dia presencial (R$)"
-            type="number"
-            step="0.01"
-            min="0"
-            defaultValue={values.valorAuxTransporte}
-          />
-          <div className="sm:col-span-2">
-            <Field
-              id="pixKey"
-              label="Chave PIX"
-              hint="Vai no relatório mensal, junto do valor da nota."
-              defaultValue={values.pixKey}
-              autoComplete="off"
-            />
-          </div>
+        <CardContent>
+          <Field id="pixKey" label="Chave PIX" defaultValue={values.pixKey} autoComplete="off" />
         </CardContent>
         <CardFooter className="justify-end">
           <Button type="submit" disabled={pending}>

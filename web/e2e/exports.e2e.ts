@@ -8,6 +8,7 @@ test.beforeEach(async ({ db }) => {
   await db.seedDay("2026-09-01", ["08:00", "12:00", "13:00", "17:00"], { mode: "presencial" })
   await db.seedDay("2026-09-02", ["09:00", "12:30", "13:30", "18:00"], { mode: "home_office" })
   await db.seedDay("2026-09-07", [], { holiday: true })
+  await db.seedPeriod("2026-09-01", { base: 5000, hora: 40 })
 })
 
 test("the Excel report lists the punches of the month", async ({ page }) => {

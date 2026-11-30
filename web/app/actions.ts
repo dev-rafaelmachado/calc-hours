@@ -444,10 +444,6 @@ export async function saveSettings(
   const parsed = z
     .object({
       dayTargetHours: z.coerce.number().min(0).max(24),
-      valorBase: money,
-      valorHora: money,
-      valorBonus: money,
-      valorAuxTransporte: money,
       pixKey: z.string().trim().max(200),
     })
     .safeParse(Object.fromEntries(formData))
@@ -458,14 +454,59 @@ export async function saveSettings(
   const { error } = await supabase.from("user_settings").upsert({
     user_id: user.id,
     day_target_minutes: Math.round(s.dayTargetHours * 60),
-    valor_base: s.valorBase,
-    valor_hora: s.valorHora,
-    valor_bonus: s.valorBonus,
-    valor_aux_transporte: s.valorAuxTransporte,
     pix_key: s.pixKey || null,
     updated_at: new Date().toISOString(),
   })
   if (error) return fail(error, "Não foi possível salvar as configurações.")
   refresh()
   return { ok: true, message: "Configurações salvas" }
+}
+
+const periodMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido")
+
+/** Creates the rates that apply from a month on, or rewrites the ones of that month. */
+export async function saveRemunerationPeriod(
+  _: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = z
+    .object({
+      effectiveMonth: periodMonth,
+      valorBase: money,
+      valorHora: money,
+      valorBonus: money,
+      valorAuxTransporte: money,
+    })
+    .safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const p = parsed.data
+
+  const supabase = await createClient()
+  const { error } = await supabase.from("remuneration_periods").upsert({
+    user_id: user.id,
+    effective_from: `${p.effectiveMonth}-01`,
+    valor_base: p.valorBase,
+    valor_hora: p.valorHora,
+    valor_bonus: p.valorBonus,
+    valor_aux_transporte: p.valorAuxTransporte,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) return fail(error, "Não foi possível salvar a remuneração.")
+  refresh()
+  return { ok: true, message: "Remuneração salva" }
+}
+
+export async function deleteRemunerationPeriod(effectiveFrom: string): Promise<ActionResult> {
+  await requireUser()
+  const parsed = isoDate.safeParse(effectiveFrom)
+  if (!parsed.success) return { ok: false, error: "Vigência inválida." }
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from("remuneration_periods")
+    .delete()
+    .eq("effective_from", parsed.data)
+  if (error) return fail(error, "Não foi possível remover a vigência.")
+  refresh()
+  return { ok: true, message: "Vigência removida" }
 }

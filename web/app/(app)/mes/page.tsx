@@ -15,10 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { loadWorkspace } from "@/lib/data/repository"
+import { getRemunerationPeriods, loadWorkspace } from "@/lib/data/repository"
 import { addDays, monthStart } from "@/lib/domain/dates"
 import { monthMetrics } from "@/lib/domain/month"
-import { remunerationBreakdown } from "@/lib/domain/remuneration"
+import { NO_RATES, ratesFor, remunerationBreakdown } from "@/lib/domain/remuneration"
 import { minutesToDuration, minutesToHuman } from "@/lib/domain/time"
 import { formatDayShort, formatMonth } from "@/lib/format"
 import { monthParam } from "@/lib/search-params"
@@ -37,20 +37,17 @@ export default function MonthPage({ searchParams }: PageProps<"/mes">) {
 }
 
 async function MonthContent({ searchParams }: Pick<PageProps<"/mes">, "searchParams">) {
-  const [ws, params] = await Promise.all([loadWorkspace(), searchParams])
+  const [ws, periods, params] = await Promise.all([loadWorkspace(), getRemunerationPeriods(), searchParams])
   const { settings } = ws
   const month = monthParam(params.m, monthStart(ws.today))
   const isCurrent = month === monthStart(ws.today)
   const metrics = monthMetrics(ws.days, month, settings.dayTargetMinutes)
-  const config = {
-    valorBase: settings.valorBase,
-    valorHora: settings.valorHora,
-    valorBonus: settings.valorBonus,
-    valorAuxTransporte: settings.valorAuxTransporte,
-  }
+  // The rates in force in the month on screen, not today's.
+  const rates = ratesFor(periods, month)
+  const config = rates ?? NO_RATES
   const remuneration = (bonusApplied: boolean) =>
     remunerationBreakdown(ws.days, month, config, settings.dayTargetMinutes, { bonusApplied })
-  const configured = settings.valorBase > 0 || settings.valorHora > 0
+  const configured = config.valorBase > 0 || config.valorHora > 0
 
   const prevMonth = monthStart(addDays(month, -1)).slice(0, 7)
   const nextMonth = monthStart(addDays(month, 32)).slice(0, 7)
@@ -120,6 +117,7 @@ async function MonthContent({ searchParams }: Pick<PageProps<"/mes">, "searchPar
             withBonus={remuneration(true)}
             configured={configured}
             pixKey={settings.pixKey}
+            ratesSince={periods.length > 1 && rates ? rates.effectiveFrom : null}
           />
         </div>
 

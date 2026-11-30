@@ -6,8 +6,10 @@ import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { getSettings } from "@/lib/data/repository"
+import { getRemunerationPeriods, getSettings } from "@/lib/data/repository"
+import { localDate } from "@/lib/domain/punches"
 
+import { PeriodsCard } from "./periods-card"
 import { SettingsForm } from "./settings-form"
 
 export const metadata: Metadata = { title: "Ajustes" }
@@ -19,6 +21,9 @@ export default function SettingsPage() {
       <div className="flex max-w-3xl flex-col gap-6">
         <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
           <SettingsContent />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
+          <PeriodsContent />
         </Suspense>
         <Card>
           <CardHeader>
@@ -59,12 +64,14 @@ async function SettingsContent() {
     <SettingsForm
       values={{
         dayTargetHours: settings.dayTargetMinutes / 60,
-        valorBase: settings.valorBase,
-        valorHora: settings.valorHora,
-        valorBonus: settings.valorBonus,
-        valorAuxTransporte: settings.valorAuxTransporte,
         pixKey: settings.pixKey,
       }}
     />
   )
+}
+
+async function PeriodsContent() {
+  const [settings, periods] = await Promise.all([getSettings(), getRemunerationPeriods()])
+  const currentMonth = localDate(new Date(), settings.timezone).slice(0, 7)
+  return <PeriodsCard periods={periods} currentMonth={currentMonth} />
 }
