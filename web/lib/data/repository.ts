@@ -118,7 +118,10 @@ export const getWorkDays = cache(async (): Promise<WorkDayMeta[]> => {
 
 type RawRow = Record<string, unknown>
 
-async function allRows(table: "punches" | "work_days", orderBy: string): Promise<RawRow[]> {
+async function allRows(
+  table: "punches" | "work_days" | "remuneration_periods",
+  orderBy: string,
+): Promise<RawRow[]> {
   const supabase = await createClient()
   const rows: RawRow[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -137,18 +140,20 @@ async function allRows(table: "punches" | "work_days", orderBy: string): Promise
 /** Every row the user owns, with all columns, for the JSON backup. */
 export async function getAllData(): Promise<{
   settings: RawRow | null
+  remunerationPeriods: RawRow[]
   workDays: RawRow[]
   punches: RawRow[]
 }> {
   await requireUser()
   const supabase = await createClient()
-  const [settings, workDays, punches] = await Promise.all([
+  const [settings, remunerationPeriods, workDays, punches] = await Promise.all([
     supabase.from("user_settings").select("*").maybeSingle(),
+    allRows("remuneration_periods", "effective_from"),
     allRows("work_days", "work_date"),
     allRows("punches", "punched_at"),
   ])
   if (settings.error) throw settings.error
-  return { settings: settings.data, workDays, punches }
+  return { settings: settings.data, remunerationPeriods, workDays, punches }
 }
 
 export interface Workspace {

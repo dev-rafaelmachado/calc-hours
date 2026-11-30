@@ -3,7 +3,8 @@
 // dropped, since a restore belongs to whoever is signed in.
 
 export const BACKUP_FORMAT = "hours-commander-backup"
-export const BACKUP_VERSION = 1
+/** 2 added remunerationPeriods; the pay values inside settings are no longer the ones in use. */
+export const BACKUP_VERSION = 2
 
 type Row = Record<string, unknown>
 
@@ -12,6 +13,7 @@ export interface Backup {
   version: typeof BACKUP_VERSION
   exportedAt: string
   settings: Row | null
+  remunerationPeriods: Row[]
   workDays: Row[]
   punches: Row[]
 }
@@ -23,7 +25,12 @@ function withoutOwner(row: Row): Row {
 }
 
 export function buildBackup(
-  { settings, workDays, punches }: { settings: Row | null; workDays: Row[]; punches: Row[] },
+  {
+    settings,
+    remunerationPeriods,
+    workDays,
+    punches,
+  }: { settings: Row | null; remunerationPeriods: Row[]; workDays: Row[]; punches: Row[] },
   exportedAt: Date,
 ): Backup {
   return {
@@ -31,6 +38,7 @@ export function buildBackup(
     version: BACKUP_VERSION,
     exportedAt: exportedAt.toISOString(),
     settings: settings && withoutOwner(settings),
+    remunerationPeriods: remunerationPeriods.map(withoutOwner),
     workDays: workDays.map(withoutOwner),
     punches: punches.map(withoutOwner),
   }

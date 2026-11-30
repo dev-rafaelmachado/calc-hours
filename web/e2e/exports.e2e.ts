@@ -33,7 +33,10 @@ test("the JSON backup holds every punch and day", async ({ page }) => {
   ])
   expect(download.suggestedFilename()).toMatch(/^hours_backup_\d{4}_\d{2}_\d{2}\.json$/)
   const backup = JSON.parse(await readFile((await download.path())!, "utf8"))
-  expect(backup).toMatchObject({ format: "hours-commander-backup", version: 1 })
+  // Version 2 carries the pay periods next to the settings.
+  expect(backup).toMatchObject({ format: "hours-commander-backup", version: 2 })
+  expect(backup.remunerationPeriods).toMatchObject([{ effective_from: "2026-09-01", valor_hora: 40 }])
+  expect(backup.remunerationPeriods[0]).not.toHaveProperty("user_id")
   expect(backup.punches).toHaveLength(8)
   expect(backup.workDays).toHaveLength(3)
   expect(backup.punches[0]).not.toHaveProperty("user_id")
