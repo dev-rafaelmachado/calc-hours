@@ -13,7 +13,7 @@ test("punching in and out from Hoje", async ({ page, db }) => {
   expect(await db.countPunches()).toBe(2)
 })
 
-test("adding, editing and removing punches of a past day", async ({ page }) => {
+test("adding, editing and removing punches of a past day", async ({ page, db }) => {
   const [date] = pastWeekdays(1)
   await page.goto(`/registros?m=${date.slice(0, 7)}&d=${date}`)
   const sheet = page.getByRole("dialog")
@@ -32,9 +32,14 @@ test("adding, editing and removing punches of a past day", async ({ page }) => {
   await page.getByRole("button", { name: "Salvar" }).click()
   await expect(sheet.getByText("9h 00m trabalhadas · 1h 00m de pausa")).toBeVisible()
 
+  // Removing no longer asks first: it acts at once and the toast offers the undo.
   await sheet.getByRole("button", { name: "Remover batida" }).last().click()
-  await page.getByRole("button", { name: "Remover", exact: true }).click()
   await expect(sheet.getByText("4h 00m trabalhadas · 1h 00m de pausa · falta uma batida")).toBeVisible()
+
+  await page.getByRole("button", { name: "Desfazer" }).click()
+  await expect(page.getByText("Batida restaurada")).toBeVisible()
+  await expect(sheet.getByText("9h 00m trabalhadas · 1h 00m de pausa")).toBeVisible()
+  expect(await db.countPunches()).toBe(4)
 })
 
 test("a holiday takes 8h off the week target", async ({ page }) => {

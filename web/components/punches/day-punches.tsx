@@ -1,20 +1,12 @@
 "use client"
 
 import { Pencil, Plus, Trash2 } from "lucide-react"
-import { useState } from "react"
+import { startTransition, useState } from "react"
+import { toast } from "sonner"
 
-import { addPunch, deletePunch, updatePunch } from "@/app/actions"
+import { addPunch, deletePunch, restorePunch, updatePunch } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -22,7 +14,7 @@ import type { IsoDate } from "@/lib/domain/dates"
 import { localDate, localMinutes, type Punch, type PunchSource } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 
-import { useActionToast } from "./use-action-toast"
+import { settleAction, useActionToast } from "./use-action-toast"
 
 const SOURCE_LABELS: Partial<Record<PunchSource, string>> = {
   solides: "Sólides",
@@ -131,41 +123,36 @@ function EditPunchButton({ punch, timeZone }: { punch: Punch; timeZone: string }
   )
 }
 
-function DeletePunchButton({ punch, time }: { punch: Punch; time: string }) {
-  const [open, setOpen] = useState(false)
+/** Removes right away; the toast offers to put the punch back. */
+function DeletePunchButton({ punch }: { punch: Punch }) {
   const { pending, run } = useActionToast()
+  const undo = () =>
+    // The row is gone by now, so this runs outside the component's transition.
+    startTransition(async () => {
+      const result = await settleAction(() =>
+        restorePunch({ punchedAt: punch.punchedAt, workDate: punch.workDate, source: punch.source }),
+      )
+      if (result.ok) toast.success(result.message)
+      else toast.error(result.error)
+    })
+  const remove = () =>
+    run(async () => {
+      const result = await deletePunch(punch.id)
+      if (!result.ok) return result
+      toast.success(result.message, { action: { label: "Desfazer", onClick: undo } })
+      return { ok: true }
+    })
   return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Remover batida"
-        className="text-muted-foreground hover:text-destructive"
-        onClick={() => setOpen(true)}
-      >
-        <Trash2 />
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Remover a batida das {time}?</DialogTitle>
-            <DialogDescription>
-              As batidas seguintes trocam de par (entrada vira saída e vice-versa).
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>Cancelar</DialogClose>
-            <Button
-              variant="destructive"
-              disabled={pending}
-              onClick={() => run(() => deletePunch(punch.id), () => setOpen(false))}
-            >
-              Remover
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label="Remover batida"
+      className="text-muted-foreground hover:text-destructive"
+      disabled={pending}
+      onClick={remove}
+    >
+      <Trash2 />
+    </Button>
   )
 }
 
@@ -216,7 +203,7 @@ export function DayPunches({
               )}
               <span className="ml-auto flex items-center">
                 <EditPunchButton punch={punch} timeZone={timeZone} />
-                <DeletePunchButton punch={punch} time={time} />
+                <DeletePunchButton punch={punch} />
               </span>
             </div>
             {gapMinutes !== null && (

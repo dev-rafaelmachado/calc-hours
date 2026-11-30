@@ -149,6 +149,34 @@ export async function deletePunch(id: number): Promise<ActionResult> {
   return { ok: true, message: "Batida removida" }
 }
 
+const restoreInput = z.object({
+  punchedAt: z.iso.datetime({ offset: true }),
+  workDate: isoDate,
+  source: z.enum(["manual", "solides", "csv", "ocr", "legacy"]),
+})
+
+/** Puts back a punch that was just removed: the "Desfazer" of the removal toast. */
+export async function restorePunch(input: z.input<typeof restoreInput>): Promise<ActionResult> {
+  await requireUser()
+  const parsed = restoreInput.safeParse(input)
+  if (!parsed.success) return { ok: false, error: "Batida inválida." }
+  const { punchedAt, workDate, source } = parsed.data
+  const { timezone } = await getSettings()
+  // A punch sits on its own calendar day or, past midnight, on the day before.
+  const instantDate = localDate(punchedAt, timezone)
+  if (instantDate !== workDate && instantDate !== addDays(workDate, 1)) {
+    return { ok: false, error: "Batida inválida." }
+  }
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from("punches")
+    .insert({ punched_at: punchedAt, work_date: workDate, source })
+  if (error) return fail(error, "Não foi possível desfazer a remoção.")
+  refresh()
+  return { ok: true, message: "Batida restaurada" }
+}
+
 const workDayInput = z.object({
   date: isoDate,
   isHoliday: z.boolean(),
