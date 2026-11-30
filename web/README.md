@@ -34,6 +34,14 @@ subpasta, a detecção automática da Vercel não acha o `packageManager`, cai
 num pnpm antigo e esse não lê o lockfile do pnpm 12. Ao atualizar o pnpm,
 mude a versão nos dois lugares.
 
+## Instalar no celular
+
+O app tem manifest (`app/manifest.ts`) e ícones, então o navegador oferece
+"Instalar app" / "Adicionar à Tela de Início". Não há service worker: sem rede
+ele não abre, e uma batida que não chega ao servidor vira aviso na tela. Os
+ícones saem de `node scripts/generate-icons.mjs` e ficam commitados; rode de
+novo só se a marca mudar.
+
 ## Scripts
 
 - `pnpm check`: lint, typecheck e testes. Rode antes de considerar algo pronto.

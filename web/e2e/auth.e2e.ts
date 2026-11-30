@@ -14,6 +14,19 @@ test("pages and exports require a session", async ({ page, request }) => {
   expect(response.headers().location).toMatch(/\/login$/)
 })
 
+test("the install manifest and its icons are public", async ({ request }) => {
+  const manifest = await request.get("/manifest.webmanifest", { maxRedirects: 0 })
+  expect(manifest.status()).toBe(200)
+  const { name, display, icons } = await manifest.json()
+  expect(name).toBe("Hours Commander")
+  expect(display).toBe("standalone")
+
+  for (const src of [...icons.map((icon: { src: string }) => icon.src), "/apple-icon.png", "/icon.svg"]) {
+    const icon = await request.get(src, { maxRedirects: 0 })
+    expect(icon.status(), src).toBe(200)
+  }
+})
+
 test("a wrong password shows an error", async ({ page }) => {
   await page.goto("/login")
   await page.getByLabel("E-mail").fill(E2E_USER.email)
