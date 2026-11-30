@@ -46,8 +46,8 @@ novo só se a marca mudar.
 ## Scripts
 
 - `pnpm check`: lint, typecheck e testes. Rode antes de considerar algo pronto.
-  Todo pull request roda `pnpm check` e `pnpm build` no GitHub Actions
-  (`../.github/workflows/ci.yml`), com o Node do `.nvmrc`.
+  Todo pull request roda `pnpm check`, `pnpm build` e os testes ponta a ponta no
+  GitHub Actions (`../.github/workflows/ci.yml`), com o Node do `.nvmrc`.
 - `pnpm test`: vitest (domínio, análise, paridade com o app antigo, importações,
   Excel, backup).
 - `pnpm build`: build de produção.
@@ -60,7 +60,8 @@ novo só se a marca mudar.
 Precisam de Docker. Com o Supabase local de pé (`pnpm e2e:db`), o `pnpm e2e`
 aplica o schema de `../scripts/migrations/`, cria um usuário de teste, sobe o
 próprio `next dev` na porta 3200 apontando para o Supabase local e roda os
-testes em `e2e/`, cada um começando com a conta vazia. A suíte se recusa a rodar
+testes em `e2e/`, cada um começando com a conta vazia (o de logout usa uma conta
+só dele, porque sair encerra todas as sessões da conta). A suíte se recusa a rodar
 contra um Supabase que não seja local, então nunca grava em produção.
 
 ## Organização
