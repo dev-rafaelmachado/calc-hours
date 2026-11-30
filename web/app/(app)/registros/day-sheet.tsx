@@ -169,7 +169,9 @@ export function DaySheet({
             <p className={isHoliday ? "text-sm text-holiday" : "text-sm text-muted-foreground"}>
               {isHoliday
                 ? `Feriado nacional: ${national}`
-                : `${national} desmarcado: conta como dia normal`}
+                : punches.length > 0
+                  ? `${national} com batidas: conta como dia normal`
+                  : `${national} desmarcado: conta como dia normal`}
             </p>
           )}
         </SheetHeader>

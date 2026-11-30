@@ -14,6 +14,8 @@ export interface WorkDayMeta {
   workMode: WorkMode | null
   /** Free text about the day ("médico", "ponte"). */
   note?: string | null
+  /** A national holiday taken from the calendar, with no stored row behind it. */
+  automatic?: boolean
 }
 
 /**

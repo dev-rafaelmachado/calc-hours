@@ -4,6 +4,7 @@ import { buildDayRecords, type WorkDayMeta } from "./days"
 import {
   easterSunday,
   isDefaultWorkDay,
+  isHolidayByDefault,
   isNationalHoliday,
   nationalHolidayName,
   nationalHolidays,
@@ -11,6 +12,7 @@ import {
   withNationalHolidays,
 } from "./holidays"
 import { monthMetrics } from "./month"
+import { zonedInstant, type Punch } from "./punches"
 import { weekTargetMinutes } from "./week"
 
 const CONTEXT = { today: "2026-11-30", now: new Date("2026-11-30T15:00:00Z"), timeZone: "America/Sao_Paulo" }
@@ -65,7 +67,7 @@ describe("withNationalHolidays", () => {
   it("adds the holidays of the range and nothing before the cutoff", () => {
     const merged = withNationalHolidays([], "2026-01-01", "2027-01-31")
     expect(merged.map((m) => m.workDate).sort()).toEqual(["2026-12-25", "2027-01-01"])
-    expect(merged.every((m) => m.isHoliday && m.workMode === null)).toBe(true)
+    expect(merged.every((m) => m.isHoliday && m.workMode === null && m.automatic)).toBe(true)
   })
 
   it("lets a stored row win, whichever way it points", () => {
@@ -90,11 +92,32 @@ describe("withNationalHolidays", () => {
     const days = records(withNationalHolidays([worked], "2026-12-01", "2026-12-31"))
     expect(monthMetrics(days, "2026-12-01", 480).targetMinutes).toBe(23 * 480)
   })
+
+  it("treats a national holiday with punches as a normal working day", () => {
+    const punches: Punch[] = ["13:00", "17:00"].map((time, id) => ({
+      id: id + 1,
+      punchedAt: zonedInstant("2026-12-25", Number(time.slice(0, 2)) * 60, CONTEXT.timeZone).toISOString(),
+      workDate: "2026-12-25",
+      source: "manual",
+    }))
+    const meta = withNationalHolidays([], "2026-12-01", "2026-12-31", new Set(["2026-12-25"]))
+    expect(meta).toEqual([])
+    const month = monthMetrics(buildDayRecords(punches, meta, CONTEXT), "2026-12-01", 480)
+    // The four hours count, and so does the day: 23 weekdays instead of 22.
+    expect(month.totalMinutes).toBe(240)
+    expect(month.targetMinutes).toBe(23 * 480)
+  })
+
+  it("keeps a worked holiday a holiday when a row says so", () => {
+    const marked: WorkDayMeta = { workDate: "2026-12-25", isHoliday: true, workMode: null }
+    const meta = withNationalHolidays([marked], "2026-12-01", "2026-12-31", new Set(["2026-12-25"]))
+    expect(meta).toEqual([marked])
+  })
 })
 
 describe("isDefaultWorkDay", () => {
-  const plain = { date: "2026-12-10", isHoliday: false, workMode: null }
-  const christmas = { date: "2026-12-25", isHoliday: true, workMode: null }
+  const plain = { date: "2026-12-10", isHoliday: false, workMode: null, hasPunches: false }
+  const christmas = { date: "2026-12-25", isHoliday: true, workMode: null, hasPunches: false }
 
   it("is true only when the day says nothing beyond its default", () => {
     expect(isDefaultWorkDay(plain)).toBe(true)
@@ -109,8 +132,18 @@ describe("isDefaultWorkDay", () => {
     expect(isDefaultWorkDay({ ...christmas, isHoliday: false })).toBe(false)
   })
 
+  it("flips the default of a national holiday once it has punches", () => {
+    expect(isHolidayByDefault("2026-12-25", false)).toBe(true)
+    expect(isHolidayByDefault("2026-12-25", true)).toBe(false)
+    expect(isHolidayByDefault("2026-12-24", false)).toBe(false)
+    // Worked: saying "not a holiday" is the default, and marking it by hand is what needs a row.
+    expect(isDefaultWorkDay({ ...christmas, isHoliday: false, hasPunches: true })).toBe(true)
+    expect(isDefaultWorkDay({ ...christmas, hasPunches: true })).toBe(false)
+  })
+
   it("treats a national date before the cutoff as an ordinary day", () => {
-    expect(isDefaultWorkDay({ date: "2026-11-20", isHoliday: false, workMode: null })).toBe(true)
-    expect(isDefaultWorkDay({ date: "2026-11-20", isHoliday: true, workMode: null })).toBe(false)
+    const before = { date: "2026-11-20", workMode: null, hasPunches: false }
+    expect(isDefaultWorkDay({ ...before, isHoliday: false })).toBe(true)
+    expect(isDefaultWorkDay({ ...before, isHoliday: true })).toBe(false)
   })
 })

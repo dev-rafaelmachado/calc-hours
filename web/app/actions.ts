@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/data/auth"
 import { getPunches, getSettings, getWorkDays } from "@/lib/data/repository"
 import { addDays } from "@/lib/domain/dates"
 import type { WorkMode } from "@/lib/domain/days"
-import { isDefaultWorkDay, isNationalHoliday } from "@/lib/domain/holidays"
+import { isDefaultWorkDay, isHolidayByDefault, isNationalHoliday } from "@/lib/domain/holidays"
 import { formatIntervals } from "@/lib/format-punches"
 import { parsePunchesCsv } from "@/lib/import/csv"
 import { parseSolidesTimesheet, planSolidesImport, type DayAction } from "@/lib/import/solides"
@@ -178,6 +178,23 @@ export async function restorePunch(input: z.input<typeof restoreInput>): Promise
   return { ok: true, message: "Batida restaurada" }
 }
 
+/**
+ * Whether the day has punches. Only a national holiday needs the answer, to
+ * know if it is a holiday by default, so other days skip the query.
+ */
+async function dayHasPunches(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  date: string,
+): Promise<boolean> {
+  if (!isNationalHoliday(date)) return false
+  const { count, error } = await supabase
+    .from("punches")
+    .select("id", { count: "exact", head: true })
+    .eq("work_date", date)
+  if (error) throw error
+  return (count ?? 0) > 0
+}
+
 const workDayInput = z.object({
   date: isoDate,
   isHoliday: z.boolean(),
@@ -197,9 +214,10 @@ export async function saveWorkDay(input: z.input<typeof workDayInput>): Promise<
     .eq("work_date", date)
     .maybeSingle()
   if (readError) return fail(readError, "Não foi possível salvar o dia.")
+  const hasPunches = await dayHasPunches(supabase, date)
 
   // The note is left out of the upsert, so the stored one stays as it is.
-  const { error } = isDefaultWorkDay({ date, isHoliday, workMode, note: stored?.note })
+  const { error } = isDefaultWorkDay({ date, isHoliday, workMode, note: stored?.note, hasPunches })
     ? await supabase.from("work_days").delete().eq("work_date", date)
     : await supabase.from("work_days").upsert({
         user_id: user.id,
@@ -233,13 +251,15 @@ export async function saveDayNote(input: z.input<typeof dayNoteInput>): Promise<
     .maybeSingle()
   if (readError) return fail(readError, "Não foi possível salvar a observação.")
 
-  // A day without a row follows the calendar: writing one must not unmark a
-  // national holiday.
+  // A day without a row follows the calendar: writing one must not change
+  // whether it is a holiday.
+  const hasPunches = await dayHasPunches(supabase, date)
   const day = {
     date,
-    isHoliday: stored?.is_holiday ?? isNationalHoliday(date),
+    isHoliday: stored?.is_holiday ?? isHolidayByDefault(date, hasPunches),
     workMode: (stored?.work_mode ?? null) as WorkMode | null,
     note,
+    hasPunches,
   }
   const { error } = isDefaultWorkDay(day)
     ? await supabase.from("work_days").delete().eq("work_date", date)

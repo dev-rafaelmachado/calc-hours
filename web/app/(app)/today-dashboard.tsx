@@ -217,7 +217,9 @@ export function TodayDashboard({
 
   let statusText = "Ainda sem batidas hoje"
   if (isHoliday)
-    statusText = `${nationalHolidayName(today) ?? "Feriado"}: horas de hoje não contam na meta`
+    statusText = todayMeta?.automatic
+      ? `${nationalHolidayName(today)}: feriado, a menos que você bata ponto`
+      : `${nationalHolidayName(today) ?? "Feriado"}: horas de hoje não contam na meta`
   else if (summary.status === "working" && lastInterval)
     statusText = `Trabalhando desde ${minutesToClock(localMinutes(lastInterval.start, timeZone))}`
   else if (summary.status === "out" && lastPunch)

@@ -86,8 +86,10 @@ contra um Supabase que não seja local, então nunca grava em produção.
 - Feriado nacional (as nove datas fixas e a Sexta-feira Santa, em
   `lib/domain/holidays.ts`) vale sozinho a partir de dezembro de 2026; antes
   disso só conta o que foi marcado à mão, para não mexer em mês fechado.
-  Carnaval e Corpus Christi continuam manuais. Uma linha gravada em `work_days`
-  sempre vence: feriado nacional trabalhado é uma linha com `is_holiday = false`.
+  Carnaval e Corpus Christi continuam manuais. Feriado nacional com batida conta
+  como dia normal: as horas valem e a meta do dia também. Uma linha gravada em
+  `work_days` vence as duas regras, então dá para forçar o feriado (ou tirá-lo) à
+  mão.
 - A compensação que o plano da semana tenta repor é o saldo do mês até a
   véspera da semana: meta dos dias úteis desde o dia 1º menos o trabalhado. Hora
   extra abate falta, dia útil sem batida conta como falta e o saldo zera na

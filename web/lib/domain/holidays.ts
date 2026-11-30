@@ -1,6 +1,7 @@
-// Brazilian national holidays. They count as holidays without being marked by
-// hand; a stored work_days row always wins, so a holiday that was worked as a
-// normal day is a row with is_holiday = false.
+// Brazilian national holidays. A national holiday with no punches is a holiday
+// without being marked by hand. Punching on it makes it a normal working day:
+// the hours count and so does the day's target. A stored work_days row always
+// wins over both, so a holiday can still be forced on or off by hand.
 
 import { addDays, type IsoDate } from "./dates"
 import type { WorkDayMeta, WorkMode } from "./days"
@@ -75,23 +76,36 @@ export function nationalHolidayName(date: IsoDate): string | null {
   return nationalHolidays(Number(date.slice(0, 4))).get(date) ?? null
 }
 
-/** Whether the date is a holiday when nothing is stored for it. */
+/** Whether the calendar makes this date a national holiday that counts by itself. */
 export function isNationalHoliday(date: IsoDate): boolean {
   return date >= NATIONAL_HOLIDAYS_FROM && nationalHolidayName(date) !== null
 }
 
 /**
- * The stored metadata plus a holiday entry for every national holiday in
- * [from, to] that has no row of its own.
+ * Whether the date is a holiday when nothing is stored for it: a national
+ * holiday that was not worked.
  */
-export function withNationalHolidays(meta: WorkDayMeta[], from: IsoDate, to: IsoDate): WorkDayMeta[] {
+export function isHolidayByDefault(date: IsoDate, hasPunches: boolean): boolean {
+  return !hasPunches && isNationalHoliday(date)
+}
+
+/**
+ * The stored metadata plus a holiday entry for every national holiday in
+ * [from, to] that has neither a row of its own nor punches.
+ */
+export function withNationalHolidays(
+  meta: WorkDayMeta[],
+  from: IsoDate,
+  to: IsoDate,
+  punchedDates: ReadonlySet<IsoDate> = new Set(),
+): WorkDayMeta[] {
   const stored = new Set(meta.map((m) => m.workDate))
   const start = from < NATIONAL_HOLIDAYS_FROM ? NATIONAL_HOLIDAYS_FROM : from
   const added: WorkDayMeta[] = []
   for (let year = Number(start.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) {
     for (const date of nationalHolidays(year).keys()) {
-      if (date >= start && date <= to && !stored.has(date)) {
-        added.push({ workDate: date, isHoliday: true, workMode: null })
+      if (date >= start && date <= to && !stored.has(date) && !punchedDates.has(date)) {
+        added.push({ workDate: date, isHoliday: true, workMode: null, automatic: true })
       }
     }
   }
@@ -107,6 +121,11 @@ export function isDefaultWorkDay(day: {
   isHoliday: boolean
   workMode: WorkMode | null
   note?: string | null
+  hasPunches: boolean
 }): boolean {
-  return day.isHoliday === isNationalHoliday(day.date) && day.workMode === null && !day.note?.trim()
+  return (
+    day.isHoliday === isHolidayByDefault(day.date, day.hasPunches) &&
+    day.workMode === null &&
+    !day.note?.trim()
+  )
 }

@@ -31,6 +31,30 @@ test("a national holiday counts without being marked and can be unmarked", async
   await expect.poll(async () => (await db.client.from("work_days").select("work_date")).data).toEqual([])
 })
 
+test("a national holiday that was worked counts as a normal day", async ({ page, db }) => {
+  await db.seedDay(CHRISTMAS, ["09:00", "13:00"])
+  await page.goto(CHRISTMAS_WEEK)
+  // The day is back in the target and its four hours count.
+  await expect(page.getByText("de 40h 00m na semana")).toBeVisible()
+  await expect(page.getByText("4h 00m", { exact: true }).first()).toBeVisible()
+
+  await page.goto(`/registros?m=2026-12&d=${CHRISTMAS}`)
+  const sheet = page.getByRole("dialog")
+  const holiday = sheet.getByRole("button", { name: "Feriado" })
+  await expect(sheet.getByText("Natal com batidas: conta como dia normal")).toBeVisible()
+  await expect(holiday).toHaveAttribute("aria-pressed", "false")
+  expect((await db.client.from("work_days").select("work_date")).data).toEqual([])
+
+  // Marking it by hand still wins over the punches, and that needs a row.
+  await holiday.click()
+  await expect(sheet.getByText("Feriado nacional: Natal")).toBeVisible()
+  await expect
+    .poll(async () => (await db.client.from("work_days").select("is_holiday").eq("work_date", CHRISTMAS)).data)
+    .toEqual([{ is_holiday: true }])
+  await page.goto(CHRISTMAS_WEEK)
+  await expect(page.getByText("de 32h 00m na semana")).toBeVisible()
+})
+
 test("choosing a work mode on a national holiday keeps it a holiday", async ({ page, db }) => {
   await page.goto(`/registros?m=2026-12&d=${CHRISTMAS}`)
   const sheet = page.getByRole("dialog")

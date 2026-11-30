@@ -162,7 +162,13 @@ export const loadWorkspace = cache(async (): Promise<Workspace> => {
   const now = new Date()
   const today = localDate(now, settings.timezone)
   // Through the end of next year: far enough for any week or month on screen.
-  const meta = withNationalHolidays(stored, NATIONAL_HOLIDAYS_FROM, `${Number(today.slice(0, 4)) + 1}-12-31`)
+  const meta = withNationalHolidays(
+    stored,
+    NATIONAL_HOLIDAYS_FROM,
+    `${Number(today.slice(0, 4)) + 1}-12-31`,
+    // A national holiday that was worked is a normal day unless a row says otherwise.
+    new Set(punches.map((p) => p.workDate)),
+  )
   return {
     user,
     settings,
