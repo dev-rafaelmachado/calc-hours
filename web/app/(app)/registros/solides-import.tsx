@@ -9,6 +9,7 @@ import {
   previewSolidesImport,
   type SolidesPreviewDay,
 } from "@/app/actions"
+import { settleAction } from "@/components/punches/use-action-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -34,14 +35,14 @@ export function SolidesImport({ onDone }: { onDone: () => void }) {
 
   const preview = () =>
     startTransition(async () => {
-      const result = await previewSolidesImport(text)
+      const result = await settleAction(() => previewSolidesImport(text))
       if (result.ok) setDays(result.days)
       else toast.error(result.error)
     })
 
   const apply = () =>
     startTransition(async () => {
-      const result = await applySolidesImport(text)
+      const result = await settleAction(() => applySolidesImport(text))
       if (result.ok) {
         toast.success(result.message)
         onDone()
