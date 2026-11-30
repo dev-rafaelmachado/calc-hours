@@ -67,6 +67,27 @@ function useFreshWorkspace(today: IsoDate, clientToday: IsoDate) {
   }, [router])
 }
 
+const TITLE_CLOCK = /^\d{2}:\d{2} · /
+
+/**
+ * Puts the running clock in the tab title, so it shows while working elsewhere.
+ * Checked on every tick because the page title itself arrives with the stream
+ * and would otherwise overwrite a prefix set too early.
+ */
+function useTitleClock(clock: string | null, tick: number) {
+  useEffect(() => {
+    const base = document.title.replace(TITLE_CLOCK, "")
+    const wanted = clock ? `${clock} · ${base}` : base
+    if (document.title !== wanted) document.title = wanted
+  }, [clock, tick])
+  useEffect(
+    () => () => {
+      document.title = document.title.replace(TITLE_CLOCK, "")
+    },
+    [],
+  )
+}
+
 /**
  * Marks the moment the day's target is met while the page is open: one toast
  * and one sweep over the progress bar, never again that day.
@@ -185,6 +206,7 @@ export function TodayDashboard({
   const pendingDays = history.filter((d) => d.status === "incomplete").slice(-5).reverse()
   const goalMet = !isHoliday && summary.workedMinutes > 0 && projection.remainingMinutes <= 0
   const shine = useGoalCelebration(goalMet, today)
+  useTitleClock(working ? clockWithSeconds(seconds).slice(0, 5) : null, seconds)
 
   let statusText = "Ainda sem batidas hoje"
   if (isHoliday) statusText = "Feriado: horas de hoje não contam na meta"
