@@ -119,6 +119,7 @@ async function MonthContent({ searchParams }: Pick<PageProps<"/mes">, "searchPar
             withoutBonus={remuneration(false)}
             withBonus={remuneration(true)}
             configured={configured}
+            pixKey={settings.pixKey}
           />
         </div>
 
