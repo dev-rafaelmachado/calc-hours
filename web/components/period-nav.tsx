@@ -19,11 +19,21 @@ export function PeriodNav({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <Button variant="outline" size="icon" nativeButton={false} render={<Link href={prevHref} aria-label="Anterior" />}>
+      <Button
+        variant="outline"
+        size="icon"
+        nativeButton={false}
+        render={<Link href={prevHref} transitionTypes={["period-prev"]} aria-label="Anterior" />}
+      >
         <ChevronLeft />
       </Button>
       <span className="min-w-36 text-center text-sm font-medium tabular">{label}</span>
-      <Button variant="outline" size="icon" nativeButton={false} render={<Link href={nextHref} aria-label="Próximo" />}>
+      <Button
+        variant="outline"
+        size="icon"
+        nativeButton={false}
+        render={<Link href={nextHref} transitionTypes={["period-next"]} aria-label="Próximo" />}
+      >
         <ChevronRight />
       </Button>
       {!isCurrent && (

@@ -1,10 +1,10 @@
 import { CalendarClock, Hourglass, Scale, TrendingUp } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Suspense } from "react"
 
 import { KpiCard } from "@/components/kpi-card"
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { PeriodNav } from "@/components/period-nav"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -35,9 +35,9 @@ export const metadata: Metadata = { title: "Semana" }
 
 export default function WeekPage({ searchParams }: PageProps<"/semana">) {
   return (
-    <Suspense fallback={<WeekSkeleton />}>
+    <PageReveal fallback={<WeekSkeleton />}>
       <WeekContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 

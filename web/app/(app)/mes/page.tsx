@@ -1,9 +1,9 @@
 import { CalendarCheck, Hourglass, Target, TrendingUp } from "lucide-react"
 import type { Metadata } from "next"
-import { Suspense } from "react"
 
 import { KpiCard } from "@/components/kpi-card"
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { PeriodNav } from "@/components/period-nav"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -30,9 +30,9 @@ export const metadata: Metadata = { title: "Mês" }
 
 export default function MonthPage({ searchParams }: PageProps<"/mes">) {
   return (
-    <Suspense fallback={<MonthSkeleton />}>
+    <PageReveal fallback={<MonthSkeleton />}>
       <MonthContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 

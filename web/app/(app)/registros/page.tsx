@@ -1,9 +1,9 @@
 import { ChevronRight } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Suspense } from "react"
 
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { PeriodNav } from "@/components/period-nav"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -24,9 +24,9 @@ export const metadata: Metadata = { title: "Registros" }
 
 export default function RecordsPage({ searchParams }: PageProps<"/registros">) {
   return (
-    <Suspense fallback={<RecordsSkeleton />}>
+    <PageReveal fallback={<RecordsSkeleton />}>
       <RecordsContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 

@@ -1,10 +1,10 @@
 import { CalendarCheck, Gauge, Scale, TrendingUp } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Suspense } from "react"
 
 import { KpiCard } from "@/components/kpi-card"
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -61,9 +61,9 @@ const clock = (minutes: number) => `${minutesToClock(minutes)}${minutes >= 1440 
 
 export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
   return (
-    <Suspense fallback={<AnalysisSkeleton />}>
+    <PageReveal fallback={<AnalysisSkeleton />}>
       <AnalysisContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 

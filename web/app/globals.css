@@ -152,3 +152,89 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/*
+ * Motion. The first block styles the classes that <ViewTransition> assigns
+ * (components/page-reveal.tsx).
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(24px);
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-24px);
+  }
+}
+@keyframes to-left {
+  to {
+    transform: translateX(-24px);
+  }
+}
+@keyframes to-right {
+  to {
+    transform: translateX(24px);
+  }
+}
+
+::view-transition-old(.fade-out) {
+  animation: 120ms ease-out both fade-out;
+}
+::view-transition-new(.rise-in) {
+  animation:
+    220ms ease-out 80ms both fade-in,
+    320ms cubic-bezier(0.22, 1, 0.36, 1) both rise;
+}
+/* The next period comes in from the right and the previous one from the left. */
+::view-transition-old(.period-next) {
+  animation:
+    140ms ease-in both fade-out,
+    140ms ease-in both to-left;
+}
+::view-transition-new(.period-next) {
+  animation:
+    220ms ease-out 100ms both fade-in,
+    300ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both from-right;
+}
+::view-transition-old(.period-prev) {
+  animation:
+    140ms ease-in both fade-out,
+    140ms ease-in both to-right;
+}
+::view-transition-new(.period-prev) {
+  animation:
+    220ms ease-out 100ms both fade-in,
+    300ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both from-left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
