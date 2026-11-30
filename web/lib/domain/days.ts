@@ -12,6 +12,8 @@ export interface WorkDayMeta {
   workDate: IsoDate
   isHoliday: boolean
   workMode: WorkMode | null
+  /** Free text about the day ("médico", "ponte"). */
+  note?: string | null
 }
 
 /**
@@ -39,6 +41,7 @@ export interface DayRecord {
   status: DayStatus
   isHoliday: boolean
   workMode: WorkMode | null
+  note?: string | null
 }
 
 export function buildDayRecords(
@@ -74,6 +77,7 @@ export function buildDayRecords(
       status: summary.status,
       isHoliday: dayMeta?.isHoliday ?? false,
       workMode: dayMeta?.workMode ?? null,
+      note: dayMeta?.note ?? null,
     }
   })
 }

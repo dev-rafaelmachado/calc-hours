@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/data/auth"
 import { getPunches, getSettings, getWorkDays } from "@/lib/data/repository"
 import { addDays } from "@/lib/domain/dates"
 import type { WorkMode } from "@/lib/domain/days"
-import { isDefaultWorkDay } from "@/lib/domain/holidays"
+import { isDefaultWorkDay, isNationalHoliday } from "@/lib/domain/holidays"
 import { formatIntervals } from "@/lib/format-punches"
 import { parsePunchesCsv } from "@/lib/import/csv"
 import { parseSolidesTimesheet, planSolidesImport, type DayAction } from "@/lib/import/solides"
@@ -211,6 +211,49 @@ export async function saveWorkDay(input: z.input<typeof workDayInput>): Promise<
   if (error) return fail(error, "Não foi possível salvar o dia.")
   refresh()
   return { ok: true, message: "Dia atualizado" }
+}
+
+const dayNoteInput = z.object({
+  date: isoDate,
+  note: z.string().trim().max(200, "Observação longa demais (máx. 200 caracteres)"),
+})
+
+/** Free text about a day; an empty note clears it. */
+export async function saveDayNote(input: z.input<typeof dayNoteInput>): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = dayNoteInput.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const { date, note } = parsed.data
+
+  const supabase = await createClient()
+  const { data: stored, error: readError } = await supabase
+    .from("work_days")
+    .select("is_holiday, work_mode")
+    .eq("work_date", date)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar a observação.")
+
+  // A day without a row follows the calendar: writing one must not unmark a
+  // national holiday.
+  const day = {
+    date,
+    isHoliday: stored?.is_holiday ?? isNationalHoliday(date),
+    workMode: (stored?.work_mode ?? null) as WorkMode | null,
+    note,
+  }
+  const { error } = isDefaultWorkDay(day)
+    ? await supabase.from("work_days").delete().eq("work_date", date)
+    : await supabase.from("work_days").upsert({
+        user_id: user.id,
+        work_date: date,
+        is_holiday: day.isHoliday,
+        work_mode: day.workMode,
+        note: note || null,
+        updated_at: new Date().toISOString(),
+      })
+  if (error) return fail(error, "Não foi possível salvar a observação.")
+  refresh()
+  return { ok: true, message: note ? "Observação salva" : "Observação removida" }
 }
 
 const MAX_CSV_BYTES = 1_000_000

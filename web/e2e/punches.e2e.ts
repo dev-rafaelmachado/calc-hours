@@ -50,7 +50,8 @@ test("adding, editing and removing punches of a past day", async ({ page, db }) 
 
   await sheet.getByRole("button", { name: "Editar batida" }).last().click()
   await page.getByLabel("Horário").fill("18:00")
-  await page.getByRole("button", { name: "Salvar" }).click()
+  // Exact: the sheet also has "Salvar observação" now.
+  await page.getByRole("button", { name: "Salvar", exact: true }).click()
   await expect(sheet.getByText("9h 00m trabalhadas · 1h 00m de pausa")).toBeVisible()
 
   // Removing no longer asks first: it acts at once and the toast offers the undo.

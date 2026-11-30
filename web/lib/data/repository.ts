@@ -87,18 +87,23 @@ export const getPunches = cache(async (from?: IsoDate, to?: IsoDate): Promise<Pu
 export const getWorkDays = cache(async (): Promise<WorkDayMeta[]> => {
   await requireUser()
   const supabase = await createClient()
-  const rows: { work_date: string; is_holiday: boolean; work_mode: WorkMode | null }[] = []
+  const rows: { work_date: string; is_holiday: boolean; work_mode: WorkMode | null; note: string | null }[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("work_days")
-      .select("work_date, is_holiday, work_mode")
+      .select("work_date, is_holiday, work_mode, note")
       .order("work_date")
       .range(offset, offset + PAGE_SIZE - 1)
     if (error) throw error
     rows.push(...data)
     if (data.length < PAGE_SIZE) break
   }
-  return rows.map((r) => ({ workDate: r.work_date, isHoliday: r.is_holiday, workMode: r.work_mode }))
+  return rows.map((r) => ({
+    workDate: r.work_date,
+    isHoliday: r.is_holiday,
+    workMode: r.work_mode,
+    note: r.note,
+  }))
 })
 
 type RawRow = Record<string, unknown>

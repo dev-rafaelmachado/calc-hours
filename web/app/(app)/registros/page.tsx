@@ -105,6 +105,9 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
                         <Badge className="bg-pending/15 text-pending">Falta batida</Badge>
                       )}
                     </div>
+                    {record?.note && (
+                      <div className="mt-1 truncate text-xs text-muted-foreground italic">{record.note}</div>
+                    )}
                   </div>
                   <div className="text-right">
                     <div className="font-mono text-sm font-semibold tabular">

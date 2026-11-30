@@ -3,13 +3,17 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 
+import { saveDayNote } from "@/app/actions"
 import { followKeyLink, keysAreBusy } from "@/components/period-keys"
 import { AddPunchButton, DayPunches } from "@/components/punches/day-punches"
 import { DayTimeline } from "@/components/punches/day-timeline"
+import { useActionToast } from "@/components/punches/use-action-toast"
 import { WorkDayControls } from "@/components/punches/work-day-controls"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { addDays, type IsoDate } from "@/lib/domain/dates"
 import type { WorkDayMeta } from "@/lib/domain/days"
@@ -30,6 +34,35 @@ function suggestedTime(punches: Punch[], isToday: boolean, now: Date, timeZone: 
   )
   if (!last) return "09:00"
   return minutesToClock(Math.min(localMinutes(last.punchedAt, timeZone) + 60, LAST_MINUTE))
+}
+
+/** Free text about the day, saved on its own so it never rides on another change. */
+function DayNote({ date, note }: { date: IsoDate; note: string }) {
+  const [value, setValue] = useState(note)
+  const { pending, run } = useActionToast()
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        run(() => saveDayNote({ date, note: value }))
+      }}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <Label htmlFor={`note-${date}`}>Observação</Label>
+        <Input
+          id={`note-${date}`}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          maxLength={200}
+          placeholder="Ex.: médico de manhã, ponte"
+        />
+      </div>
+      <Button type="submit" variant="outline" disabled={pending || value.trim() === note}>
+        Salvar observação
+      </Button>
+    </form>
+  )
 }
 
 /** Editor for one day, opened from the `d` query parameter. */
@@ -152,6 +185,7 @@ export function DaySheet({
           <DayTimeline punches={punches} timeZone={timeZone} now={now} isToday={isToday} />
           <DayPunches date={date} punches={punches} timeZone={timeZone} isToday={isToday} now={now} />
           <AddPunchButton date={date} defaultTime={suggestedTime(punches, isToday, now, timeZone)} />
+          <DayNote date={date} note={meta?.note ?? ""} />
         </div>
       </SheetContent>
     </Sheet>
