@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { monthSeries } from "./analytics"
 import { buildDayRecords, type WorkDayMeta } from "./days"
 import {
   easterSunday,
@@ -85,6 +86,13 @@ describe("withNationalHolidays", () => {
     expect(monthMetrics(days, "2026-11-01", 480).targetMinutes).toBe(21 * 480)
     const holidays = new Set(days.filter((d) => d.isHoliday).map((d) => d.date))
     expect(weekTargetMinutes("2026-12-21", "2026-12-27", 480, holidays)).toBe(4 * 480)
+  })
+
+  it("gives Análise the same December target as Mês", () => {
+    const days = records(withNationalHolidays([], "2026-12-01", "2026-12-31"))
+    const [december] = monthSeries(days, { from: "2026-12-01", to: "2026-12-31" }, 480)
+    expect(december.targetMinutes).toBe(monthMetrics(days, "2026-12-01", 480).targetMinutes)
+    expect(december.targetMinutes).toBe(22 * 480)
   })
 
   it("counts the hours of a holiday that was unmarked and worked", () => {
