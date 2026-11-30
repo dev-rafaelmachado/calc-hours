@@ -2,7 +2,8 @@
 
 import { Coffee, Hourglass, Play, Square, TrendingUp, TriangleAlert, Wallet } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useOptimistic, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useEffect, useOptimistic, useRef, useState } from "react"
 
 import { punchNow } from "@/app/actions"
 import { KpiCard } from "@/components/kpi-card"
@@ -16,19 +17,52 @@ import { Progress } from "@/components/ui/progress"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta } from "@/lib/domain/days"
 import { todayProjection } from "@/lib/domain/forecast"
-import { localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
+import { localDate, localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { currentWeekSummary } from "@/lib/domain/week"
 import { formatDayLong, formatDayShort } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
+/** How long the app may sit in the background before its data counts as stale. */
+const STALE_AFTER_MS = 5 * 60_000
+
 function useNow(serverNow: string, fast: boolean) {
   const [now, setNow] = useState(() => new Date(serverNow))
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), fast ? 1000 : 30_000)
-    return () => clearInterval(id)
+    const tick = () => setNow(new Date())
+    const id = setInterval(tick, fast ? 1000 : 30_000)
+    // Timers are throttled in the background: catch up as soon as we are back.
+    document.addEventListener("visibilitychange", tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener("visibilitychange", tick)
+    }
   }, [fast])
   return now
+}
+
+/**
+ * Reloads the server data when it went stale under an open page: the app came
+ * back after a while in the background (punches may have changed on another
+ * device) or the day rolled over, which leaves `today` pointing at yesterday.
+ */
+function useFreshWorkspace(today: IsoDate, clientToday: IsoDate) {
+  const router = useRouter()
+  const refreshedFor = useRef<IsoDate | null>(null)
+  useEffect(() => {
+    if (clientToday === today || refreshedFor.current === clientToday) return
+    refreshedFor.current = clientToday
+    router.refresh()
+  }, [clientToday, today, router])
+  useEffect(() => {
+    let hiddenAt: number | null = null
+    const onChange = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now()
+      else if (hiddenAt !== null && Date.now() - hiddenAt > STALE_AFTER_MS) router.refresh()
+    }
+    document.addEventListener("visibilitychange", onChange)
+    return () => document.removeEventListener("visibilitychange", onChange)
+  }, [router])
 }
 
 /** Worked time including seconds, for the live clock. */
@@ -75,6 +109,7 @@ export function TodayDashboard({
   )
   const working = todayPunches.length % 2 === 1
   const now = useNow(serverNow, working)
+  useFreshWorkspace(today, localDate(now, timeZone))
   const { pending, run } = useActionToast()
 
   // With an interval left open yesterday the server may file the first punch of
