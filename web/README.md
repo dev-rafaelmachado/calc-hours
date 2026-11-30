@@ -13,8 +13,9 @@ pnpm install
 pnpm dev
 ```
 
-Banco: num projeto novo, rode `../scripts/migrations/20261014_punches.sql` no SQL
-Editor do Supabase e crie o usuário em *Authentication → Users*. Desligue o
+Banco: num projeto novo, rode `../scripts/migrations/20261014_punches.sql` e depois
+`20261130_remuneration_periods.sql` no SQL Editor do Supabase e crie o usuário em
+*Authentication → Users*. Desligue o
 cadastro público (*Authentication → Sign In / Providers → Allow new users to sign
 up*): o app não tem tela de cadastro. Os outros arquivos da pasta são o histórico
 da migração do app antigo e já foram aplicados em produção.
@@ -95,6 +96,10 @@ contra um Supabase que não seja local, então nunca grava em produção.
   extra abate falta, dia útil sem batida conta como falta e o saldo zera na
   virada do mês.
 - Na tela Mês, semanas que cruzam a virada contam só os dias daquele mês.
+- A remuneração tem vigência (`remuneration_periods`): cada mês usa os valores
+  do período mais recente que começou até ele, na prévia, no Excel e na Análise.
+  Um reajuste entra como período novo em Ajustes e não altera os meses anteriores.
+  As colunas `valor_*` de `user_settings` ficaram no banco, sem uso.
 - O plano não tem teto diário: se faltar muito, a saída prevista pode passar da
   meia-noite (aparece "+1 dia").
 - A Análise usa só dias fechados até ontem, em períodos de meses inteiros que
