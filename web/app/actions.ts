@@ -96,6 +96,7 @@ export async function punchNow(): Promise<ActionResult> {
 }
 
 const punchInput = z.object({ date: isoDate, time: clockTime })
+const punchId = z.number().int().positive()
 
 export async function addPunch(_: ActionResult | null, formData: FormData): Promise<ActionResult> {
   await requireUser()
@@ -121,7 +122,7 @@ export async function updatePunch(
 ): Promise<ActionResult> {
   await requireUser()
   const parsed = punchInput
-    .extend({ id: z.coerce.number().int().positive() })
+    .extend({ id: z.coerce.number().pipe(punchId) })
     .safeParse(Object.fromEntries(formData))
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
   const { timezone } = await getSettings()
@@ -139,8 +140,10 @@ export async function updatePunch(
 
 export async function deletePunch(id: number): Promise<ActionResult> {
   await requireUser()
+  const parsed = punchId.safeParse(id)
+  if (!parsed.success) return { ok: false, error: "Batida inválida." }
   const supabase = await createClient()
-  const { error } = await supabase.from("punches").delete().eq("id", id)
+  const { error } = await supabase.from("punches").delete().eq("id", parsed.data)
   if (error) return fail(error, "Não foi possível remover a batida.")
   refresh()
   return { ok: true, message: "Batida removida" }
@@ -217,6 +220,7 @@ export async function importCsv(_: ActionResult | null, formData: FormData): Pro
 }
 
 const MAX_SOLIDES_CHARS = 500_000
+const solidesText = z.string("Texto inválido.").max(MAX_SOLIDES_CHARS, "Texto grande demais.")
 
 async function buildSolidesPlan(text: string) {
   const days = parseSolidesTimesheet(text)
@@ -248,8 +252,9 @@ const SOLIDES_EMPTY =
 /** Read-only: what importing the pasted text would change, day by day. */
 export async function previewSolidesImport(text: string): Promise<SolidesPreview> {
   await requireUser()
-  if (text.length > MAX_SOLIDES_CHARS) return { ok: false, error: "Texto grande demais." }
-  const built = await buildSolidesPlan(text)
+  const parsed = solidesText.safeParse(text)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const built = await buildSolidesPlan(parsed.data)
   if (!built) return { ok: false, error: SOLIDES_EMPTY }
   const clock = (m: number) => minutesToClock(m)
   return {
@@ -275,8 +280,9 @@ export async function previewSolidesImport(text: string): Promise<SolidesPreview
 
 export async function applySolidesImport(text: string): Promise<ActionResult> {
   const user = await requireUser()
-  if (text.length > MAX_SOLIDES_CHARS) return { ok: false, error: "Texto grande demais." }
-  const built = await buildSolidesPlan(text)
+  const parsed = solidesText.safeParse(text)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const built = await buildSolidesPlan(parsed.data)
   if (!built) return { ok: false, error: SOLIDES_EMPTY }
   const { plans } = built
   const supabase = await createClient()
