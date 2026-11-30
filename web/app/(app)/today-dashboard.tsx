@@ -4,6 +4,7 @@ import { Coffee, Hourglass, Play, Square, TrendingUp, TriangleAlert, Wallet } fr
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useOptimistic, useRef, useState } from "react"
+import { toast } from "sonner"
 
 import { punchNow } from "@/app/actions"
 import { KpiCard } from "@/components/kpi-card"
@@ -64,6 +65,36 @@ function useFreshWorkspace(today: IsoDate, clientToday: IsoDate) {
     document.addEventListener("visibilitychange", onChange)
     return () => document.removeEventListener("visibilitychange", onChange)
   }, [router])
+}
+
+/**
+ * Marks the moment the day's target is met while the page is open: one toast
+ * and one sweep over the progress bar, never again that day.
+ */
+function useGoalCelebration(goalMet: boolean, today: IsoDate) {
+  const shine = useRef<HTMLSpanElement>(null)
+  const wasBelow = useRef(!goalMet)
+  useEffect(() => {
+    if (!goalMet) {
+      wasBelow.current = true
+      return
+    }
+    if (!wasBelow.current) return
+    wasBelow.current = false
+    const key = `hours-commander:goal:${today}`
+    if (localStorage.getItem(key)) return
+    localStorage.setItem(key, "1")
+    toast.success("Meta do dia batida", { description: "O que vier agora é hora extra." })
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    shine.current?.animate(
+      [
+        { transform: "translateX(-100%)", opacity: 1 },
+        { transform: "translateX(300%)", opacity: 1 },
+      ],
+      { duration: 900, easing: "ease-out" },
+    )
+  }, [goalMet, today])
+  return shine
 }
 
 /** Worked time including seconds, for the live clock. */
@@ -152,6 +183,8 @@ export function TodayDashboard({
   )
   const lastPunch = sortedPunches.at(-1)
   const pendingDays = history.filter((d) => d.status === "incomplete").slice(-5).reverse()
+  const goalMet = !isHoliday && summary.workedMinutes > 0 && projection.remainingMinutes <= 0
+  const shine = useGoalCelebration(goalMet, today)
 
   let statusText = "Ainda sem batidas hoje"
   if (isHoliday) statusText = "Feriado: horas de hoje não contam na meta"
@@ -211,7 +244,21 @@ export function TodayDashboard({
                 <span className="text-working">meta do dia batida</span>
               )}
             </p>
-            <Progress value={progress} aria-label="Progresso da meta de hoje" className="h-2" />
+            <div className="relative overflow-hidden rounded-full">
+              <Progress
+                value={progress}
+                aria-label="Progresso da meta de hoje"
+                className={cn(
+                  "[&_[data-slot=progress-track]]:h-2",
+                  goalMet && "[&_[data-slot=progress-indicator]]:bg-working",
+                )}
+              />
+              <span
+                ref={shine}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-transparent via-white/70 to-transparent opacity-0"
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
