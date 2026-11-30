@@ -3,7 +3,9 @@ import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 
-/** Previous / current / next links for a week or month view. */
+import { PeriodKeys } from "./period-keys"
+
+/** Previous / current / next links for a week or month view; ←, → and T do the same. */
 export function PeriodNav({
   label,
   prevHref,
@@ -19,11 +21,12 @@ export function PeriodNav({
 }) {
   return (
     <div className="flex items-center gap-1">
+      <PeriodKeys prevHref={prevHref} nextHref={nextHref} currentHref={isCurrent ? null : currentHref} />
       <Button
         variant="outline"
         size="icon"
         nativeButton={false}
-        render={<Link href={prevHref} transitionTypes={["period-prev"]} aria-label="Anterior" />}
+        render={<Link href={prevHref} transitionTypes={["period-prev"]} aria-label="Anterior" title="Anterior (←)" />}
       >
         <ChevronLeft />
       </Button>
@@ -32,12 +35,12 @@ export function PeriodNav({
         variant="outline"
         size="icon"
         nativeButton={false}
-        render={<Link href={nextHref} transitionTypes={["period-next"]} aria-label="Próximo" />}
+        render={<Link href={nextHref} transitionTypes={["period-next"]} aria-label="Próximo" title="Próximo (→)" />}
       >
         <ChevronRight />
       </Button>
       {!isCurrent && (
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={currentHref} />}>
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={currentHref} title="Hoje (T)" />}>
           Hoje
         </Button>
       )}
