@@ -31,6 +31,8 @@ export interface Db {
   userId: string
   reset(): Promise<void>
   seedDay(date: string, times: string[], meta?: { holiday?: boolean; mode?: "presencial" | "home_office" }): Promise<void>
+  /** Pay rates that apply from the first day of a month on. */
+  seedPeriod(effectiveFrom: string, rates: { base: number; hora: number; bonus?: number; transporte?: number }): Promise<void>
   countPunches(): Promise<number>
 }
 
@@ -59,7 +61,7 @@ export const test = base.extend<{ db: Db }, { userId: string }>({
       client,
       userId,
       async reset() {
-        for (const table of ["punches", "work_days", "user_settings"]) {
+        for (const table of ["punches", "work_days", "user_settings", "remuneration_periods"]) {
           check(await client.from(table).delete().eq("user_id", userId))
         }
       },
@@ -86,6 +88,18 @@ export const test = base.extend<{ db: Db }, { userId: string }>({
             }),
           )
         }
+      },
+      async seedPeriod(effectiveFrom, rates) {
+        check(
+          await client.from("remuneration_periods").insert({
+            user_id: userId,
+            effective_from: effectiveFrom,
+            valor_base: rates.base,
+            valor_hora: rates.hora,
+            valor_bonus: rates.bonus ?? 0,
+            valor_aux_transporte: rates.transporte ?? 0,
+          }),
+        )
       },
       async countPunches() {
         const { count, error } = await client
