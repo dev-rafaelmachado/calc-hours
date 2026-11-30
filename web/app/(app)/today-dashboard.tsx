@@ -112,17 +112,21 @@ export function TodayDashboard({
   const now = useNow(serverNow, working)
   useFreshWorkspace(today, localDate(now, timeZone))
   const { pending, run } = useActionToast()
+  const [punchCount, setPunchCount] = useState(0)
 
   // With an interval left open yesterday the server may file the first punch of
   // the day under yesterday (overnight shift), so there is nothing to predict.
   const yesterdayOpen =
     history.find((d) => d.date === addDays(today, -1))?.status === "incomplete"
   const predictable = serverPunches.length > 0 || !yesterdayOpen
-  const punch = () =>
+  const punch = () => {
+    navigator.vibrate?.(15)
+    setPunchCount((count) => count + 1)
     run(async () => {
       if (predictable) addOptimisticPunch(new Date().toISOString())
       return punchNow()
     })
+  }
 
   const [todayRecord] = buildDayRecords(todayPunches, todayMeta ? [todayMeta] : [], {
     today,
@@ -159,6 +163,13 @@ export function TodayDashboard({
   return (
     <div className="flex flex-col gap-6">
       <Card className="relative overflow-visible">
+        {punchCount > 0 && (
+          <span
+            key={punchCount}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 animate-[punch-ring_700ms_ease-out] rounded-[inherit]"
+          />
+        )}
         <CardHeader className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="text-2xl font-semibold tracking-tight">Hoje</CardTitle>
@@ -206,12 +217,16 @@ export function TodayDashboard({
           <div className="flex flex-col gap-3">
             <Button
               size="lg"
-              className="h-14 text-base"
+              className="h-14 text-base transition-transform active:scale-[0.98]"
               variant={summary.nextPunch === "out" ? "secondary" : "default"}
               disabled={pending}
               onClick={punch}
             >
-              {summary.nextPunch === "in" ? <Play /> : <Square />}
+              {summary.nextPunch === "in" ? (
+                <Play key="in" className="animate-in duration-200 zoom-in-50 fade-in" />
+              ) : (
+                <Square key="out" className="animate-in duration-200 zoom-in-50 fade-in" />
+              )}
               {summary.nextPunch === "in" ? "Registrar entrada" : "Registrar saída"}
             </Button>
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
@@ -366,13 +381,13 @@ function WeekBars({
               <div className="relative w-full flex-1">
                 {bar.planned > bar.worked && (
                   <span
-                    className="absolute inset-x-0 bottom-0 rounded-md border border-dashed border-primary/50 bg-primary/5"
+                    className="absolute inset-x-0 bottom-0 rounded-md border border-dashed border-primary/50 bg-primary/5 transition-[height] duration-500"
                     style={{ height: `${(bar.planned / max) * 100}%` }}
                   />
                 )}
                 <span
                   className={cn(
-                    "absolute inset-x-0 bottom-0 rounded-md bg-primary",
+                    "absolute inset-x-0 bottom-0 origin-bottom animate-[grow-y_500ms_ease-out] rounded-md bg-primary transition-[height] duration-500",
                     bar.date === today && "bg-working",
                     bar.isHoliday && "h-1.5 bg-holiday",
                   )}

@@ -190,7 +190,9 @@ export function DayPunches({
             : null
         const nextDay = localDate(punch.punchedAt, timeZone) !== date
         return (
-          <li key={punch.id}>
+          // Keyed by position: the punch still on its way to the server keeps its
+          // row when the saved one replaces it, so the entrance plays only once.
+          <li key={i} className="animate-in duration-300 fade-in slide-in-from-top-1">
             <div className="flex items-center gap-3 py-1.5">
               <span
                 className={`size-2.5 shrink-0 rounded-full ${isIn ? "bg-working" : "bg-muted-foreground/40"}`}
