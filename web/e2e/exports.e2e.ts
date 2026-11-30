@@ -25,6 +25,25 @@ test("the Excel report lists the punches of the month", async ({ page }) => {
   expect(cells).toContain("08:00–12:00 · 13:00–17:00")
 })
 
+test("the month and its metrics download as CSV", async ({ page }) => {
+  await page.goto("/mes?m=2026-09")
+  const save = async (label: string) => {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByText(label).click()])
+    return { name: download.suggestedFilename(), text: await readFile((await download.path())!, "utf8") }
+  }
+
+  const month = await save("CSV do mês")
+  expect(month.name).toBe("horas_2026_09.csv")
+  expect(month.text).toContain("Dia,Dia da semana,Marcações,Pausas,Modalidade,Total HH:MM")
+  expect(month.text).toContain("08:00–12:00 · 13:00–17:00")
+  expect(month.text).toContain("Feriado")
+
+  const metrics = await save("CSV de métricas")
+  expect(metrics.name).toBe("metricas_mes_2026_09.csv")
+  expect(metrics.text).toContain("Horas no mês,16:00")
+  expect(metrics.text).toContain("Meta do mês,168:00")
+})
+
 test("the JSON backup holds every punch and day", async ({ page }) => {
   await page.goto("/config")
   const [download] = await Promise.all([
