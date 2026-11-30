@@ -14,7 +14,7 @@ import { WORK_MODE_LABELS } from "@/lib/domain/days"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatMonth, formatWeekdayShort } from "@/lib/format"
 import { formatIntervals, groupByWorkDate } from "@/lib/format-punches"
-import { dateParam, monthParam } from "@/lib/search-params"
+import { dateParam, dayHref, monthParam } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 import { DaySheet } from "./day-sheet"
@@ -77,7 +77,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
             return (
               <li key={date}>
                 <Link
-                  href={`/registros?m=${monthKey}&d=${date}`}
+                  href={dayHref(date)}
                   scroll={false}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50",

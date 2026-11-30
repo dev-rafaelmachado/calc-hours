@@ -11,3 +11,8 @@ export function dateParam(value: Param, fallback: IsoDate): IsoDate {
 export function monthParam(value: Param, fallback: IsoDate): IsoDate {
   return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : fallback
 }
+
+/** Link that opens one day's editor in Registros, on the month that holds it. */
+export function dayHref(date: IsoDate): string {
+  return `/registros?m=${date.slice(0, 7)}&d=${date}`
+}

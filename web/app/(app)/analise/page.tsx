@@ -38,6 +38,7 @@ import { WEEKDAY_LABELS } from "@/lib/domain/dates"
 import { minutesToClock, minutesToDuration, minutesToHuman } from "@/lib/domain/time"
 import { formatCurrency, formatDateBr, formatDayShort, formatMonth, formatMonthShort, formatWeekdayShort } from "@/lib/format"
 import { buildInsights } from "@/lib/insights"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 import { BalanceChart } from "./balance-chart"
@@ -57,7 +58,6 @@ const signedDuration = (minutes: number) =>
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`
 /** Clock time, with "+1" when it is past midnight of the workday. */
 const clock = (minutes: number) => `${minutesToClock(minutes)}${minutes >= 1440 ? " (+1)" : ""}`
-const dayHref = (date: string) => `/registros?m=${date.slice(0, 7)}&d=${date}`
 
 export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
   return (

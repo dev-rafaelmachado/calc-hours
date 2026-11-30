@@ -4,6 +4,7 @@ import type { HeatmapDay } from "@/lib/domain/analytics"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatMonthShort, formatWeekdayShort } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** Upper bounds of each level as a share of the daily target; the last level is open. */
@@ -78,7 +79,7 @@ export function PeriodHeatmap({ days, dayTargetMinutes }: { days: HeatmapDay[]; 
               return (
                 <Link
                   key={date}
-                  href={`/registros?m=${date.slice(0, 7)}&d=${date}`}
+                  href={dayHref(date)}
                   prefetch={false}
                   title={describe(day)}
                   aria-label={describe(day)}

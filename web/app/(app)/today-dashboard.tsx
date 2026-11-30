@@ -21,6 +21,7 @@ import { localDate, localMinutes, summarizeDay, type Punch } from "@/lib/domain/
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { currentWeekSummary } from "@/lib/domain/week"
 import { formatDayLong, formatDayShort } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** How long the app may sit in the background before its data counts as stale. */
@@ -301,7 +302,7 @@ export function TodayDashboard({
                 {pendingDays.map((d) => (
                   <Link
                     key={d.date}
-                    href={`/registros?m=${d.date.slice(0, 7)}&d=${d.date}`}
+                    href={dayHref(d.date)}
                     className="flex justify-between rounded-md px-2 py-1 text-sm hover:bg-muted"
                   >
                     {formatDayShort(d.date)}

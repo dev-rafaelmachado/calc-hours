@@ -25,7 +25,7 @@ import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { previousWeeksDebt, weekTargetMinutes } from "@/lib/domain/week"
 import { formatDayShort, formatWeekdayShort } from "@/lib/format"
 import { formatIntervals, groupByWorkDate } from "@/lib/format-punches"
-import { dateParam } from "@/lib/search-params"
+import { dateParam, dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 import { WeekChart } from "./week-chart"
@@ -180,7 +180,7 @@ async function WeekContent({ searchParams }: Pick<PageProps<"/semana">, "searchP
                   {weekDays.map(({ date, record }) => (
                     <TableRow key={date} className={cn(date === ws.today && "bg-primary/5")}>
                       <TableCell className="whitespace-nowrap">
-                        <Link href={`/registros?m=${date.slice(0, 7)}&d=${date}`} className="font-medium hover:underline">
+                        <Link href={dayHref(date)} className="font-medium hover:underline">
                           {formatWeekdayShort(date)}
                         </Link>
                         <div className="mt-1 flex gap-1">

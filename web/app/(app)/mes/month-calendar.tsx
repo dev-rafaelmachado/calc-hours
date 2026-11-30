@@ -5,6 +5,7 @@ import { eachDay, monthEnd, monthStart, weekdayIndex, WEEKDAY_SHORT, type IsoDat
 import type { DayRecord } from "@/lib/domain/days"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatDayLong } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** Month grid (Monday first) shaded by worked hours against the daily target. */
@@ -52,7 +53,7 @@ export function MonthCalendar({
           return (
             <Link
               key={date}
-              href={`/registros?m=${date.slice(0, 7)}&d=${date}`}
+              href={dayHref(date)}
               aria-label={summary}
               title={summary}
               className={cn(
