@@ -3,6 +3,7 @@ import Link from "next/link"
 
 import { eachDay, monthEnd, monthStart, weekdayIndex, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import type { DayRecord } from "@/lib/domain/days"
+import { nationalHolidayName } from "@/lib/domain/holidays"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatDayLong } from "@/lib/format"
 import { dayHref } from "@/lib/search-params"
@@ -44,7 +45,11 @@ export function MonthCalendar({
           // On a phone the cell shows only the day number and colours.
           const summary = [
             formatDayLong(date),
-            record?.isHoliday ? "feriado" : worked > 0 ? minutesToHuman(worked) : "sem horas",
+            record?.isHoliday
+              ? `feriado${nationalHolidayName(date) ? ` (${nationalHolidayName(date)})` : ""}`
+              : worked > 0
+                ? minutesToHuman(worked)
+                : "sem horas",
             record?.workMode === "presencial" && "presencial",
             incomplete && "falta uma batida",
           ]

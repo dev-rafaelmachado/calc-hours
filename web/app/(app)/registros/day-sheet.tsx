@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { addDays, type IsoDate } from "@/lib/domain/dates"
 import type { WorkDayMeta } from "@/lib/domain/days"
+import { isNationalHoliday, nationalHolidayName } from "@/lib/domain/holidays"
 import { localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { formatDayLong } from "@/lib/format"
@@ -54,6 +55,9 @@ export function DaySheet({
   const now = new Date(serverNow)
   const isToday = date === today
   const summary = summarizeDay(punches, { isToday, now })
+  const isHoliday = meta?.isHoliday ?? false
+  // Only a date that is a holiday by default needs explaining either way.
+  const national = isNationalHoliday(date) ? nationalHolidayName(date) : null
   const prevHref = dayHref(addDays(date, -1))
   const nextHref = date < today ? dayHref(addDays(date, 1)) : null
 
@@ -128,13 +132,20 @@ export function DaySheet({
               : "Sem batidas"}
             {summary.status === "incomplete" && " · falta uma batida"}
           </SheetDescription>
+          {national && (
+            <p className={isHoliday ? "text-sm text-holiday" : "text-sm text-muted-foreground"}>
+              {isHoliday
+                ? `Feriado nacional: ${national}`
+                : `${national} desmarcado: conta como dia normal`}
+            </p>
+          )}
         </SheetHeader>
         {/* Keyed by day: an open popover or a half-typed time never follows to the next day. */}
         <div key={date} className="flex flex-col gap-5 px-4 pb-6">
           <WorkDayControls
             key={`${date}-${meta?.isHoliday}-${meta?.workMode}`}
             date={date}
-            isHoliday={meta?.isHoliday ?? false}
+            isHoliday={isHoliday}
             workMode={meta?.workMode ?? null}
             className="self-start"
           />

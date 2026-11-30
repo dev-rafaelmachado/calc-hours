@@ -1,4 +1,5 @@
-import { weekStart } from "../lib/domain/dates"
+import { addDays, eachDay, weekStart } from "../lib/domain/dates"
+import { isNationalHoliday } from "../lib/domain/holidays"
 
 import { expect, pastWeekdays, test, today } from "./fixtures"
 
@@ -63,10 +64,13 @@ test("adding, editing and removing punches of a past day", async ({ page, db }) 
 })
 
 test("a holiday takes 8h off the week target", async ({ page }) => {
-  // Any weekday of the current week works; Monday is always inside it.
-  const monday = weekStart(today())
+  // The week may already hold national holidays, which lower the target on their own.
+  const weekdays = eachDay(weekStart(today()), addDays(weekStart(today()), 4))
+  const working = weekdays.filter((d) => !isNationalHoliday(d))
+  const target = (days: number) => `de ${days * 8}h 00m na semana`
+  const monday = working[0]
   await page.goto("/semana")
-  await expect(page.getByText("de 40h 00m na semana")).toBeVisible()
+  await expect(page.getByText(target(working.length))).toBeVisible()
 
   await page.goto(`/registros?m=${monday.slice(0, 7)}&d=${monday}`)
   const holiday = page.getByRole("dialog").getByRole("button", { name: "Feriado" })
@@ -75,5 +79,5 @@ test("a holiday takes 8h off the week target", async ({ page }) => {
   await expect(page.getByText("Dia atualizado")).toBeVisible()
 
   await page.goto("/semana")
-  await expect(page.getByText("de 32h 00m na semana")).toBeVisible()
+  await expect(page.getByText(target(working.length - 1))).toBeVisible()
 })

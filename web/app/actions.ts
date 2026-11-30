@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/data/auth"
 import { getPunches, getSettings, getWorkDays } from "@/lib/data/repository"
 import { addDays } from "@/lib/domain/dates"
 import type { WorkMode } from "@/lib/domain/days"
+import { isDefaultWorkDay } from "@/lib/domain/holidays"
 import { formatIntervals } from "@/lib/format-punches"
 import { parsePunchesCsv } from "@/lib/import/csv"
 import { parseSolidesTimesheet, planSolidesImport, type DayAction } from "@/lib/import/solides"
@@ -190,16 +191,23 @@ export async function saveWorkDay(input: z.input<typeof workDayInput>): Promise<
   const { date, isHoliday, workMode } = parsed.data
 
   const supabase = await createClient()
-  const { error } =
-    !isHoliday && workMode === null
-      ? await supabase.from("work_days").delete().eq("work_date", date)
-      : await supabase.from("work_days").upsert({
-          user_id: user.id,
-          work_date: date,
-          is_holiday: isHoliday,
-          work_mode: workMode,
-          updated_at: new Date().toISOString(),
-        })
+  const { data: stored, error: readError } = await supabase
+    .from("work_days")
+    .select("note")
+    .eq("work_date", date)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar o dia.")
+
+  // The note is left out of the upsert, so the stored one stays as it is.
+  const { error } = isDefaultWorkDay({ date, isHoliday, workMode, note: stored?.note })
+    ? await supabase.from("work_days").delete().eq("work_date", date)
+    : await supabase.from("work_days").upsert({
+        user_id: user.id,
+        work_date: date,
+        is_holiday: isHoliday,
+        work_mode: workMode,
+        updated_at: new Date().toISOString(),
+      })
   if (error) return fail(error, "Não foi possível salvar o dia.")
   refresh()
   return { ok: true, message: "Dia atualizado" }

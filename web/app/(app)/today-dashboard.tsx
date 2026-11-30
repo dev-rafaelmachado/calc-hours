@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta } from "@/lib/domain/days"
 import { todayProjection } from "@/lib/domain/forecast"
+import { nationalHolidayName } from "@/lib/domain/holidays"
 import { localDate, localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { currentWeekSummary } from "@/lib/domain/week"
@@ -215,7 +216,8 @@ export function TodayDashboard({
   useTitleClock(working ? clockWithSeconds(seconds).slice(0, 5) : null, seconds)
 
   let statusText = "Ainda sem batidas hoje"
-  if (isHoliday) statusText = "Feriado: horas de hoje não contam na meta"
+  if (isHoliday)
+    statusText = `${nationalHolidayName(today) ?? "Feriado"}: horas de hoje não contam na meta`
   else if (summary.status === "working" && lastInterval)
     statusText = `Trabalhando desde ${minutesToClock(localMinutes(lastInterval.start, timeZone))}`
   else if (summary.status === "out" && lastPunch)

@@ -4,6 +4,7 @@ import { cache } from "react"
 
 import type { IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta, type WorkMode } from "@/lib/domain/days"
+import { NATIONAL_HOLIDAYS_FROM, withNationalHolidays } from "@/lib/domain/holidays"
 import { localDate, localMinutes, type Punch, type PunchSource } from "@/lib/domain/punches"
 import type { RemunerationConfig } from "@/lib/domain/remuneration"
 import { createClient } from "@/lib/supabase/server"
@@ -144,6 +145,7 @@ export interface Workspace {
   /** Local minutes since midnight of `now`. */
   nowMinutes: number
   punches: Punch[]
+  /** Stored days plus the national holidays that have no row of their own. */
   meta: WorkDayMeta[]
   days: DayRecord[]
 }
@@ -151,9 +153,11 @@ export interface Workspace {
 /** Everything a page needs, loaded once per request. */
 export const loadWorkspace = cache(async (): Promise<Workspace> => {
   const user = await requireUser()
-  const [settings, punches, meta] = await Promise.all([getSettings(), getPunches(), getWorkDays()])
+  const [settings, punches, stored] = await Promise.all([getSettings(), getPunches(), getWorkDays()])
   const now = new Date()
   const today = localDate(now, settings.timezone)
+  // Through the end of next year: far enough for any week or month on screen.
+  const meta = withNationalHolidays(stored, NATIONAL_HOLIDAYS_FROM, `${Number(today.slice(0, 4)) + 1}-12-31`)
   return {
     user,
     settings,
