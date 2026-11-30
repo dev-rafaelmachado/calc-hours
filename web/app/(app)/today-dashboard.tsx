@@ -27,6 +27,8 @@ import { cn } from "@/lib/utils"
 
 /** How long the app may sit in the background before its data counts as stale. */
 const STALE_AFTER_MS = 5 * 60_000
+/** An open interval this long earns a nudge to take a break. */
+const LONG_STRETCH_MINUTES = 6 * 60
 
 function useNow(serverNow: string, fast: boolean) {
   const [now, setNow] = useState(() => new Date(serverNow))
@@ -204,6 +206,10 @@ export function TodayDashboard({
   )
   const lastPunch = sortedPunches.at(-1)
   const pendingDays = history.filter((d) => d.status === "incomplete").slice(-5).reverse()
+  const stretchMinutes =
+    summary.status === "working" && lastInterval
+      ? Math.floor((now.getTime() - Date.parse(lastInterval.start)) / 60_000)
+      : 0
   const goalMet = !isHoliday && summary.workedMinutes > 0 && projection.remainingMinutes <= 0
   const shine = useGoalCelebration(goalMet, today)
   useTitleClock(working ? clockWithSeconds(seconds).slice(0, 5) : null, seconds)
@@ -249,6 +255,12 @@ export function TodayDashboard({
               />
               {statusText}
             </div>
+            {stretchMinutes >= LONG_STRETCH_MINUTES && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-pending">
+                <Coffee className="size-3.5" />
+                Há {minutesToHuman(stretchMinutes)} sem pausa
+              </p>
+            )}
             <div className="font-mono text-5xl font-semibold tracking-tight tabular sm:text-6xl">
               {clockWithSeconds(seconds)}
             </div>
