@@ -121,7 +121,6 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
 
       {selected && (
         <DaySheet
-          key={selected}
           date={selected}
           closeHref={`/registros?m=${monthKey}`}
           punches={punchesByDay.get(selected) ?? []}

@@ -3,14 +3,19 @@
 import { useRouter } from "next/navigation"
 import { addTransitionType, startTransition, useEffect } from "react"
 
-/** True while typing somewhere or with a dialog open, when arrows mean something else. */
-export function keysAreBusy(event: KeyboardEvent): boolean {
+const OVERLAYS = '[role="dialog"], [role="menu"], [role="listbox"]'
+
+/**
+ * True while typing, with a modifier held or with more than `allowedOverlays`
+ * dialogs, menus or lists open: moments when the arrows mean something else.
+ */
+export function keysAreBusy(event: KeyboardEvent, allowedOverlays = 0): boolean {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return true
   const target = event.target
   if (target instanceof HTMLElement) {
     if (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return true
   }
-  return document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]') !== null
+  return document.querySelectorAll(OVERLAYS).length > allowedOverlays
 }
 
 /** ← and → move one period back or forward; T returns to the current one. */
