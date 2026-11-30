@@ -1,5 +1,5 @@
 import { addDays, weekStart } from "../lib/domain/dates"
-import { formatDayLong } from "../lib/format"
+import { formatDayLong, formatDayShort } from "../lib/format"
 
 import { expect, pastWeekdays, test, today } from "./fixtures"
 
@@ -13,10 +13,15 @@ test("arrow keys move between weeks and T returns to the current one", async ({ 
     if (!page.url().includes("w=")) await page.keyboard.press("ArrowLeft")
     await expect(page).toHaveURL(new RegExp(`w=${addDays(monday, -7)}$`), { timeout: 1000 })
   }).toPass()
+  // The keys follow the links on screen, so each press waits for the week it landed on.
+  const shown = (weeks: number) => page.getByText(`Semana de ${formatDayShort(addDays(monday, weeks * 7))}`)
+  await expect(shown(-1)).toBeVisible()
   await page.keyboard.press("ArrowLeft")
   await expect(page).toHaveURL(new RegExp(`w=${addDays(monday, -14)}$`))
+  await expect(shown(-2)).toBeVisible()
   await page.keyboard.press("ArrowRight")
   await expect(page).toHaveURL(new RegExp(`w=${addDays(monday, -7)}$`))
+  await expect(shown(-1)).toBeVisible()
   await page.keyboard.press("t")
   await expect(page).toHaveURL(/\/semana$/)
 })

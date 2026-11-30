@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect } from "react"
 
-import { keysAreBusy } from "@/components/period-keys"
+import { followKeyLink, keysAreBusy } from "@/components/period-keys"
 import { AddPunchButton, DayPunches } from "@/components/punches/day-punches"
 import { DayTimeline } from "@/components/punches/day-timeline"
 import { WorkDayControls } from "@/components/punches/work-day-controls"
@@ -62,13 +62,13 @@ export function DaySheet({
     const onKey = (event: KeyboardEvent) => {
       // The sheet itself is the one dialog allowed; a popover on top takes the keys.
       if (keysAreBusy(event, 1)) return
-      if (event.key === "ArrowLeft") router.replace(prevHref, { scroll: false })
-      else if (event.key === "ArrowRight" && nextHref) router.replace(nextHref, { scroll: false })
+      if (event.key === "ArrowLeft") followKeyLink("day-prev")
+      else if (event.key === "ArrowRight") followKeyLink("day-next")
     }
     // Capture phase: the dialog stops key events from bubbling out of it.
     window.addEventListener("keydown", onKey, true)
     return () => window.removeEventListener("keydown", onKey, true)
-  }, [router, prevHref, nextHref])
+  }, [])
 
   return (
     <Sheet
@@ -84,7 +84,16 @@ export function DaySheet({
               variant="outline"
               size="icon-sm"
               nativeButton={false}
-              render={<Link href={prevHref} replace scroll={false} aria-label="Dia anterior" title="Dia anterior (←)" />}
+              render={
+                <Link
+                  href={prevHref}
+                  replace
+                  scroll={false}
+                  data-key-link="day-prev"
+                  aria-label="Dia anterior"
+                  title="Dia anterior (←)"
+                />
+              }
             >
               <ChevronLeft />
             </Button>
@@ -93,7 +102,16 @@ export function DaySheet({
                 variant="outline"
                 size="icon-sm"
                 nativeButton={false}
-                render={<Link href={nextHref} replace scroll={false} aria-label="Próximo dia" title="Próximo dia (→)" />}
+                render={
+                  <Link
+                    href={nextHref}
+                    replace
+                    scroll={false}
+                    data-key-link="day-next"
+                    aria-label="Próximo dia"
+                    title="Próximo dia (→)"
+                  />
+                }
               >
                 <ChevronRight />
               </Button>

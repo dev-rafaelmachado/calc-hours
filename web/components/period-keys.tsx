@@ -1,7 +1,6 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import { addTransitionType, startTransition, useEffect } from "react"
+import { useEffect } from "react"
 
 const OVERLAYS = '[role="dialog"], [role="menu"], [role="listbox"]'
 
@@ -18,31 +17,27 @@ export function keysAreBusy(event: KeyboardEvent, allowedOverlays = 0): boolean 
   return document.querySelectorAll(OVERLAYS).length > allowedOverlays
 }
 
+/**
+ * Follows the link on screen that carries `data-key-link={name}`. The keys go
+ * through the DOM instead of holding the hrefs themselves: effects run late
+ * while a view transition plays, so a second quick press would otherwise still
+ * see the links of the period that just left.
+ */
+export function followKeyLink(name: string, scope: ParentNode = document) {
+  scope.querySelector<HTMLAnchorElement>(`a[data-key-link="${name}"]`)?.click()
+}
+
 /** ← and → move one period back or forward; T returns to the current one. */
-export function PeriodKeys({
-  prevHref,
-  nextHref,
-  currentHref,
-}: {
-  prevHref: string
-  nextHref: string
-  currentHref: string | null
-}) {
-  const router = useRouter()
+export function PeriodKeys() {
   useEffect(() => {
-    const go = (href: string, type?: string) =>
-      startTransition(() => {
-        if (type) addTransitionType(type)
-        router.push(href)
-      })
     const onKey = (event: KeyboardEvent) => {
       if (keysAreBusy(event)) return
-      if (event.key === "ArrowLeft") go(prevHref, "period-prev")
-      else if (event.key === "ArrowRight") go(nextHref, "period-next")
-      else if (event.key.toLowerCase() === "t" && currentHref) go(currentHref)
+      if (event.key === "ArrowLeft") followKeyLink("period-prev")
+      else if (event.key === "ArrowRight") followKeyLink("period-next")
+      else if (event.key.toLowerCase() === "t") followKeyLink("period-current")
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [router, prevHref, nextHref, currentHref])
+  }, [])
   return null
 }

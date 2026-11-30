@@ -21,12 +21,20 @@ export function PeriodNav({
 }) {
   return (
     <div className="flex items-center gap-1">
-      <PeriodKeys prevHref={prevHref} nextHref={nextHref} currentHref={isCurrent ? null : currentHref} />
+      <PeriodKeys />
       <Button
         variant="outline"
         size="icon"
         nativeButton={false}
-        render={<Link href={prevHref} transitionTypes={["period-prev"]} aria-label="Anterior" title="Anterior (←)" />}
+        render={
+          <Link
+            href={prevHref}
+            transitionTypes={["period-prev"]}
+            data-key-link="period-prev"
+            aria-label="Anterior"
+            title="Anterior (←)"
+          />
+        }
       >
         <ChevronLeft />
       </Button>
@@ -35,12 +43,20 @@ export function PeriodNav({
         variant="outline"
         size="icon"
         nativeButton={false}
-        render={<Link href={nextHref} transitionTypes={["period-next"]} aria-label="Próximo" title="Próximo (→)" />}
+        render={
+          <Link
+            href={nextHref}
+            transitionTypes={["period-next"]}
+            data-key-link="period-next"
+            aria-label="Próximo"
+            title="Próximo (→)"
+          />
+        }
       >
         <ChevronRight />
       </Button>
       {!isCurrent && (
-        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={currentHref} title="Hoje (T)" />}>
+        <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={currentHref} data-key-link="period-current" title="Hoje (T)" />}>
           Hoje
         </Button>
       )}
