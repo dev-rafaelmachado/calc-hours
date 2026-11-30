@@ -13,6 +13,7 @@
 
 import { addDays, type IsoDate } from "@/lib/domain/dates"
 import type { WorkDayMeta, WorkMode } from "@/lib/domain/days"
+import { isNationalHoliday } from "@/lib/domain/holidays"
 import { zonedInstant, type Punch } from "@/lib/domain/punches"
 
 export interface SolidesInterval {
@@ -208,13 +209,16 @@ export function planSolidesImport(
     const matching = existing.filter((p) => importedMs.has(Date.parse(p.punchedAt)))
     const relabelIds = matching.filter((p) => p.source !== "solides").map((p) => p.id)
 
-    const holiday = day.isHoliday && !meta?.isHoliday
+    // Without a row the day follows the calendar, so filling in only the mode
+    // must not turn a national holiday into a working day.
+    const wasHoliday = meta?.isHoliday ?? isNationalHoliday(day.date)
+    const holiday = day.isHoliday && !wasHoliday
     const workMode = day.workMode && !meta?.workMode ? day.workMode : null
     const metaChange: WorkDayMeta | null =
       holiday || workMode
         ? {
             workDate: day.date,
-            isHoliday: (meta?.isHoliday ?? false) || day.isHoliday,
+            isHoliday: wasHoliday || day.isHoliday,
             workMode: meta?.workMode ?? workMode,
           }
         : null
