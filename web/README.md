@@ -37,6 +37,8 @@ mude a versão nos dois lugares.
 ## Scripts
 
 - `pnpm check`: lint, typecheck e testes. Rode antes de considerar algo pronto.
+  Todo pull request roda `pnpm check` e `pnpm build` no GitHub Actions
+  (`../.github/workflows/ci.yml`), com o Node do `.nvmrc`.
 - `pnpm test`: vitest (domínio, análise, paridade com o app antigo, importações,
   Excel, backup).
 - `pnpm build`: build de produção.
