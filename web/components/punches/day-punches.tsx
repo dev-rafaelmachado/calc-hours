@@ -201,10 +201,13 @@ export function DayPunches({
               {SOURCE_LABELS[punch.source] && (
                 <Badge variant="secondary">{SOURCE_LABELS[punch.source]}</Badge>
               )}
-              <span className="ml-auto flex items-center">
-                <EditPunchButton punch={punch} timeZone={timeZone} />
-                <DeletePunchButton punch={punch} />
-              </span>
+              {/* A punch still on its way to the server has no id to act on. */}
+              {punch.id > 0 && (
+                <span className="ml-auto flex items-center">
+                  <EditPunchButton punch={punch} timeZone={timeZone} />
+                  <DeletePunchButton punch={punch} />
+                </span>
+              )}
             </div>
             {gapMinutes !== null && (
               <div className="ml-[4.5px] border-l border-dashed py-1 pl-6 text-xs text-muted-foreground">

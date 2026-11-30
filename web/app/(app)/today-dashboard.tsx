@@ -2,7 +2,7 @@
 
 import { Coffee, Hourglass, Play, Square, TrendingUp, TriangleAlert, Wallet } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useOptimistic, useState } from "react"
 
 import { punchNow } from "@/app/actions"
 import { KpiCard } from "@/components/kpi-card"
@@ -53,7 +53,7 @@ export function TodayDashboard({
   serverNow,
   timeZone,
   dayTargetMinutes,
-  todayPunches,
+  todayPunches: serverPunches,
   todayMeta,
   history,
 }: {
@@ -65,9 +65,28 @@ export function TodayDashboard({
   todayMeta: WorkDayMeta | null
   history: DayRecord[]
 }) {
+  // The punch shows up before the server answers and is dropped if it fails.
+  const [todayPunches, addOptimisticPunch] = useOptimistic(
+    serverPunches,
+    (punches, punchedAt: string): Punch[] => [
+      ...punches,
+      { id: -1, punchedAt, workDate: today, source: "manual" },
+    ],
+  )
   const working = todayPunches.length % 2 === 1
   const now = useNow(serverNow, working)
   const { pending, run } = useActionToast()
+
+  // With an interval left open yesterday the server may file the first punch of
+  // the day under yesterday (overnight shift), so there is nothing to predict.
+  const yesterdayOpen =
+    history.find((d) => d.date === addDays(today, -1))?.status === "incomplete"
+  const predictable = serverPunches.length > 0 || !yesterdayOpen
+  const punch = () =>
+    run(async () => {
+      if (predictable) addOptimisticPunch(new Date().toISOString())
+      return punchNow()
+    })
 
   const [todayRecord] = buildDayRecords(todayPunches, todayMeta ? [todayMeta] : [], {
     today,
@@ -154,7 +173,7 @@ export function TodayDashboard({
               className="h-14 text-base"
               variant={summary.nextPunch === "out" ? "secondary" : "default"}
               disabled={pending}
-              onClick={() => run(punchNow)}
+              onClick={punch}
             >
               {summary.nextPunch === "in" ? <Play /> : <Square />}
               {summary.nextPunch === "in" ? "Registrar entrada" : "Registrar saída"}

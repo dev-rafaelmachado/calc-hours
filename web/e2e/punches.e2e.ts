@@ -10,7 +10,25 @@ test("punching in and out from Hoje", async ({ page, db }) => {
   await page.getByRole("button", { name: "Registrar saída" }).click()
   await expect(page.getByText(/^Fora desde \d{2}:\d{2}$/)).toBeVisible()
   await expect(page.getByRole("button", { name: "Registrar entrada" })).toBeVisible()
-  expect(await db.countPunches()).toBe(2)
+  // The screen now updates before the server answers, so the row may lag behind it.
+  await expect.poll(() => db.countPunches()).toBe(2)
+})
+
+test("a punch made offline is reported and rolled back", async ({ page, context, db }) => {
+  await page.goto("/")
+  await expect(page.getByText("Ainda sem batidas hoje")).toBeVisible()
+
+  await context.setOffline(true)
+  await page.getByRole("button", { name: "Registrar entrada" }).click()
+  await expect(page.getByText("Sem conexão com o servidor. Confira a rede e tente de novo.")).toBeVisible()
+  await expect(page.getByText("Ainda sem batidas hoje")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Registrar entrada" })).toBeEnabled()
+  expect(await db.countPunches()).toBe(0)
+
+  await context.setOffline(false)
+  await page.getByRole("button", { name: "Registrar entrada" }).click()
+  await expect(page.getByText(/^Trabalhando desde \d{2}:\d{2}$/)).toBeVisible()
+  await expect.poll(() => db.countPunches()).toBe(1)
 })
 
 test("adding, editing and removing punches of a past day", async ({ page, db }) => {
@@ -24,6 +42,8 @@ test("adding, editing and removing punches of a past day", async ({ page, db }) 
     await page.getByLabel("Horário").fill(time)
     await page.getByRole("button", { name: "Adicionar", exact: true }).click()
     await expect(page.getByText(`Batida das ${time} adicionada`)).toBeVisible()
+    // The popover fades out; until it is gone a second "Horário" field would match.
+    await expect(page.getByLabel("Horário")).toHaveCount(0)
   }
   await expect(sheet.getByText("8h 30m trabalhadas · 1h 00m de pausa")).toBeVisible()
 
