@@ -36,6 +36,7 @@ export function UserMenuButton({ email, compact }: { email: string; compact: boo
         render={
           <Button
             variant="ghost"
+            aria-label={compact ? "Menu da conta" : undefined}
             className={compact ? "size-8 rounded-full p-0" : "h-9 min-w-0 flex-1 justify-start gap-2 px-2"}
           />
         }

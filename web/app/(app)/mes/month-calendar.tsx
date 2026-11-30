@@ -4,6 +4,7 @@ import Link from "next/link"
 import { eachDay, monthEnd, monthStart, weekdayIndex, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import type { DayRecord } from "@/lib/domain/days"
 import { minutesToHuman } from "@/lib/domain/time"
+import { formatDayLong } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 /** Month grid (Monday first) shaded by worked hours against the daily target. */
@@ -38,10 +39,22 @@ export function MonthCalendar({
           const weekend = weekdayIndex(date) >= 5
           const worked = record?.hasPunches && !record.isHoliday ? record.workedMinutes : 0
           const ratio = dayTargetMinutes > 0 ? Math.min(worked / dayTargetMinutes, 1.25) : 0
+          const incomplete = record?.status === "incomplete"
+          // On a phone the cell shows only the day number and colours.
+          const summary = [
+            formatDayLong(date),
+            record?.isHoliday ? "feriado" : worked > 0 ? minutesToHuman(worked) : "sem horas",
+            record?.workMode === "presencial" && "presencial",
+            incomplete && "falta uma batida",
+          ]
+            .filter(Boolean)
+            .join(", ")
           return (
             <Link
               key={date}
               href={`/registros?m=${date.slice(0, 7)}&d=${date}`}
+              aria-label={summary}
+              title={summary}
               className={cn(
                 "relative flex aspect-square flex-col justify-between rounded-md border p-1 text-left transition-colors hover:border-primary/60 sm:aspect-[4/3] sm:p-1.5",
                 weekend && !worked && "bg-muted/40 text-muted-foreground",
@@ -67,7 +80,7 @@ export function MonthCalendar({
                   {minutesToHuman(worked)}
                 </span>
               )}
-              {record?.status === "incomplete" && (
+              {incomplete && (
                 <span className="absolute right-1 bottom-1 size-1.5 rounded-full bg-pending" />
               )}
             </Link>

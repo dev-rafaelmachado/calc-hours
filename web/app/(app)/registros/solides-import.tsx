@@ -12,6 +12,7 @@ import {
 import { settleAction } from "@/components/punches/use-action-toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { WORK_MODE_LABELS } from "@/lib/domain/days"
 import type { DayAction } from "@/lib/import/solides"
@@ -120,7 +121,11 @@ export function SolidesImport({ onDone }: { onDone: () => void }) {
         <li>Selecione a tabela de resultados (ou Ctrl+A na página) e copie com Ctrl+C.</li>
         <li>Cole aqui. Nada é gravado antes de você confirmar a prévia.</li>
       </ol>
+      <Label htmlFor="solides-paste" className="sr-only">
+        Texto copiado da Apropriação de horas
+      </Label>
       <Textarea
+        id="solides-paste"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="01/09/2026 - Terça&#10;TRABALHANDO&#10;09:01&#10;13:13&#10;…"

@@ -199,7 +199,7 @@ export function TodayDashboard({
                 <span className="text-working">meta do dia batida</span>
               )}
             </p>
-            <Progress value={progress} className="h-2" />
+            <Progress value={progress} aria-label="Progresso da meta de hoje" className="h-2" />
           </div>
 
           <div className="flex flex-col gap-3">
