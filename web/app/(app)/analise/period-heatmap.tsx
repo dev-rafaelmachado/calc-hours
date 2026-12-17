@@ -4,6 +4,7 @@ import type { HeatmapDay } from "@/lib/domain/analytics"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatMonthShort, formatWeekdayShort } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** Upper bounds of each level as a share of the daily target; the last level is open. */
@@ -26,7 +27,7 @@ const shortHours = (minutes: number) => {
 
 function describe(day: HeatmapDay): string {
   const label = formatWeekdayShort(day.date)
-  if (day.isHoliday) return `${label} · feriado`
+  if (day.isHoliday) return `${label} · ${day.isVacation ? "férias" : "feriado"}`
   if (day.missing) return `${label} · sem batida`
   if (day.workedMinutes === 0) return label
   return `${label} · ${minutesToHuman(day.workedMinutes)}${day.incomplete ? " (incompleto)" : ""}`
@@ -78,7 +79,7 @@ export function PeriodHeatmap({ days, dayTargetMinutes }: { days: HeatmapDay[]; 
               return (
                 <Link
                   key={date}
-                  href={`/registros?m=${date.slice(0, 7)}&d=${date}`}
+                  href={dayHref(date)}
                   prefetch={false}
                   title={describe(day)}
                   aria-label={describe(day)}
@@ -108,7 +109,7 @@ export function PeriodHeatmap({ days, dayTargetMinutes }: { days: HeatmapDay[]; 
         </span>
         <span className="flex items-center gap-1">
           <span className="size-3 rounded-[3px] bg-holiday/35" />
-          Feriado
+          Feriado ou férias
         </span>
         <span className="flex items-center gap-1">
           <span className="size-3 rounded-[3px] ring-1 ring-pending ring-inset" />

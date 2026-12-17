@@ -1,9 +1,9 @@
 import { ChevronRight } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Suspense } from "react"
 
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { PeriodNav } from "@/components/period-nav"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
@@ -11,22 +11,24 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { loadWorkspace } from "@/lib/data/repository"
 import { addDays, eachDay, monthEnd, monthStart, weekdayIndex, weekStart } from "@/lib/domain/dates"
 import { WORK_MODE_LABELS } from "@/lib/domain/days"
+import { dayOffLabel } from "@/lib/domain/holidays"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatMonth, formatWeekdayShort } from "@/lib/format"
 import { formatIntervals, groupByWorkDate } from "@/lib/format-punches"
-import { dateParam, monthParam } from "@/lib/search-params"
+import { dateParam, dayHref, monthParam } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 import { DaySheet } from "./day-sheet"
 import { ImportDialog } from "./import-dialog"
+import { VacationDialog } from "./vacation-dialog"
 
 export const metadata: Metadata = { title: "Registros" }
 
 export default function RecordsPage({ searchParams }: PageProps<"/registros">) {
   return (
-    <Suspense fallback={<RecordsSkeleton />}>
+    <PageReveal fallback={<RecordsSkeleton />}>
       <RecordsContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 
@@ -54,6 +56,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
         description="Toque num dia para ver, corrigir ou completar as batidas."
         actions={
           <>
+            <VacationDialog today={ws.today} />
             <ImportDialog referenceMonday={weekStart(ws.today)} />
             <PeriodNav
               label={formatMonth(month)}
@@ -77,7 +80,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
             return (
               <li key={date}>
                 <Link
-                  href={`/registros?m=${monthKey}&d=${date}`}
+                  href={dayHref(date)}
                   scroll={false}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
@@ -91,15 +94,20 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-mono text-xs text-muted-foreground tabular">
-                      {record?.isHoliday ? "Feriado" : text || "Sem registro"}
+                      {record?.isHoliday ? (record.vacation ? "Férias" : "Feriado") : text || "Sem registro"}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
-                      {record?.isHoliday && <Badge className="bg-holiday/15 text-holiday">Feriado</Badge>}
+                      {record?.isHoliday && (
+                        <Badge className="bg-holiday/15 text-holiday">{dayOffLabel(date, record)}</Badge>
+                      )}
                       {record?.workMode && <Badge variant="outline">{WORK_MODE_LABELS[record.workMode]}</Badge>}
                       {record?.status === "incomplete" && (
                         <Badge className="bg-pending/15 text-pending">Falta batida</Badge>
                       )}
                     </div>
+                    {record?.note && (
+                      <div className="mt-1 truncate text-xs text-muted-foreground italic">{record.note}</div>
+                    )}
                   </div>
                   <div className="text-right">
                     <div className="font-mono text-sm font-semibold tabular">
@@ -121,7 +129,6 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
 
       {selected && (
         <DaySheet
-          key={selected}
           date={selected}
           closeHref={`/registros?m=${monthKey}`}
           punches={punchesByDay.get(selected) ?? []}

@@ -95,7 +95,7 @@ function dataInsight(summary: PeriodSummary): Insight | null {
     id: "data",
     tone: "warning",
     title: `${parts.join(" e ")} no período`,
-    detail: "Contam como falta no saldo. Se foi folga ou feriado, marque o dia em Registros.",
+    detail: "Contam como falta no saldo. Se foi folga ou feriado, marque o dia em Registros; férias, cadastre em Ajustes.",
     href: dayHref(latest),
   }
 }
