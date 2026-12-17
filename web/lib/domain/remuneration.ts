@@ -11,6 +11,29 @@ export interface RemunerationConfig {
   valorAuxTransporte: number
 }
 
+/** A set of rates and the first day of the month it starts to apply. */
+export interface RemunerationPeriod extends RemunerationConfig {
+  effectiveFrom: IsoDate
+}
+
+export const NO_RATES: RemunerationConfig = {
+  valorBase: 0,
+  valorHora: 0,
+  valorBonus: 0,
+  valorAuxTransporte: 0,
+}
+
+/**
+ * The rates in force in a month: the latest period that started on or before
+ * it. A month older than every period takes the earliest one, so history that
+ * predates the first configuration is still valued. Null without any period.
+ */
+export function ratesFor(periods: RemunerationPeriod[], month: IsoDate): RemunerationPeriod | null {
+  const first = monthStart(month)
+  const sorted = [...periods].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))
+  return sorted.findLast((p) => p.effectiveFrom <= first) ?? sorted[0] ?? null
+}
+
 export interface RemunerationBreakdown extends RemunerationConfig {
   workedHours: number
   targetHours: number

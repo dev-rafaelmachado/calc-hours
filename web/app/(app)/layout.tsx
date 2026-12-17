@@ -20,7 +20,7 @@ function Brand() {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh">
+    <div className="flex min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col gap-6 border-r bg-sidebar px-3 py-4 md:flex">
         <div className="px-2">
           <Brand />
