@@ -8,6 +8,12 @@ export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   presencial: "Presencial",
 }
 
+/** The vacation period a day off belongs to. */
+export interface VacationRange {
+  startDate: IsoDate
+  endDate: IsoDate
+}
+
 export interface WorkDayMeta {
   workDate: IsoDate
   isHoliday: boolean
@@ -16,6 +22,8 @@ export interface WorkDayMeta {
   note?: string | null
   /** A national holiday taken from the calendar, with no stored row behind it. */
   automatic?: boolean
+  /** A day off because it falls in a vacation period, never stored as a row. */
+  vacation?: VacationRange
 }
 
 /**
@@ -44,6 +52,8 @@ export interface DayRecord {
   isHoliday: boolean
   workMode: WorkMode | null
   note?: string | null
+  /** Set when the day off is a vacation day rather than a holiday. */
+  vacation?: VacationRange | null
 }
 
 export function buildDayRecords(
@@ -80,6 +90,7 @@ export function buildDayRecords(
       isHoliday: dayMeta?.isHoliday ?? false,
       workMode: dayMeta?.workMode ?? null,
       note: dayMeta?.note ?? null,
+      vacation: dayMeta?.vacation ?? null,
     }
   })
 }

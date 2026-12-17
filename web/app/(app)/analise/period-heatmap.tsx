@@ -27,7 +27,7 @@ const shortHours = (minutes: number) => {
 
 function describe(day: HeatmapDay): string {
   const label = formatWeekdayShort(day.date)
-  if (day.isHoliday) return `${label} · feriado`
+  if (day.isHoliday) return `${label} · ${day.isVacation ? "férias" : "feriado"}`
   if (day.missing) return `${label} · sem batida`
   if (day.workedMinutes === 0) return label
   return `${label} · ${minutesToHuman(day.workedMinutes)}${day.incomplete ? " (incompleto)" : ""}`
@@ -109,7 +109,7 @@ export function PeriodHeatmap({ days, dayTargetMinutes }: { days: HeatmapDay[]; 
         </span>
         <span className="flex items-center gap-1">
           <span className="size-3 rounded-[3px] bg-holiday/35" />
-          Feriado
+          Feriado ou férias
         </span>
         <span className="flex items-center gap-1">
           <span className="size-3 rounded-[3px] ring-1 ring-pending ring-inset" />
