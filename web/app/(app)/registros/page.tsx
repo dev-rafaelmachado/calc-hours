@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { loadWorkspace } from "@/lib/data/repository"
 import { addDays, eachDay, monthEnd, monthStart, weekdayIndex, weekStart } from "@/lib/domain/dates"
 import { WORK_MODE_LABELS } from "@/lib/domain/days"
-import { nationalHolidayName } from "@/lib/domain/holidays"
+import { dayOffLabel } from "@/lib/domain/holidays"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatMonth, formatWeekdayShort } from "@/lib/format"
 import { formatIntervals, groupByWorkDate } from "@/lib/format-punches"
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 
 import { DaySheet } from "./day-sheet"
 import { ImportDialog } from "./import-dialog"
+import { VacationDialog } from "./vacation-dialog"
 
 export const metadata: Metadata = { title: "Registros" }
 
@@ -55,6 +56,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
         description="Toque num dia para ver, corrigir ou completar as batidas."
         actions={
           <>
+            <VacationDialog today={ws.today} />
             <ImportDialog referenceMonday={weekStart(ws.today)} />
             <PeriodNav
               label={formatMonth(month)}
@@ -92,13 +94,11 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-mono text-xs text-muted-foreground tabular">
-                      {record?.isHoliday ? "Feriado" : text || "Sem registro"}
+                      {record?.isHoliday ? (record.vacation ? "Férias" : "Feriado") : text || "Sem registro"}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                       {record?.isHoliday && (
-                        <Badge className="bg-holiday/15 text-holiday">
-                          {nationalHolidayName(date) ?? "Feriado"}
-                        </Badge>
+                        <Badge className="bg-holiday/15 text-holiday">{dayOffLabel(date, record)}</Badge>
                       )}
                       {record?.workMode && <Badge variant="outline">{WORK_MODE_LABELS[record.workMode]}</Badge>}
                       {record?.status === "incomplete" && (

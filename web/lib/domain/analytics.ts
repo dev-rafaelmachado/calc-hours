@@ -407,6 +407,7 @@ export interface HeatmapDay {
   date: IsoDate
   workedMinutes: number
   isHoliday: boolean
+  isVacation: boolean
   /** A non-holiday business day without punches. */
   missing: boolean
   incomplete: boolean
@@ -423,6 +424,7 @@ export function heatmapDays(days: DayRecord[], range: AnalyticsRange): HeatmapDa
       date,
       workedMinutes: hasPunches && !isHoliday ? record!.workedMinutes : 0,
       isHoliday,
+      isVacation: Boolean(record?.vacation),
       missing: !isHoliday && !hasPunches && weekdayIndex(date) < 5,
       incomplete: record?.status === "incomplete",
     }

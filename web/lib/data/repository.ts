@@ -7,6 +7,7 @@ import { buildDayRecords, type DayRecord, type WorkDayMeta, type WorkMode } from
 import { NATIONAL_HOLIDAYS_FROM, withNationalHolidays } from "@/lib/domain/holidays"
 import { localDate, localMinutes, type Punch, type PunchSource } from "@/lib/domain/punches"
 import type { RemunerationPeriod } from "@/lib/domain/remuneration"
+import { withVacations, type VacationPeriod } from "@/lib/domain/vacations"
 import { createClient } from "@/lib/supabase/server"
 
 import { requireUser, type CurrentUser } from "./auth"
@@ -58,6 +59,18 @@ export const getRemunerationPeriods = cache(async (): Promise<RemunerationPeriod
     valorBonus: Number(r.valor_bonus),
     valorAuxTransporte: Number(r.valor_aux_transporte),
   }))
+})
+
+/** Vacation periods, oldest first. */
+export const getVacationPeriods = cache(async (): Promise<VacationPeriod[]> => {
+  await requireUser()
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("vacation_periods")
+    .select("id, start_date, end_date, note")
+    .order("start_date")
+  if (error) throw error
+  return data.map((r) => ({ id: r.id, startDate: r.start_date, endDate: r.end_date, note: r.note }))
 })
 
 interface PunchRow {
@@ -119,7 +132,7 @@ export const getWorkDays = cache(async (): Promise<WorkDayMeta[]> => {
 type RawRow = Record<string, unknown>
 
 async function allRows(
-  table: "punches" | "work_days" | "remuneration_periods",
+  table: "punches" | "work_days" | "remuneration_periods" | "vacation_periods",
   orderBy: string,
 ): Promise<RawRow[]> {
   const supabase = await createClient()
@@ -141,19 +154,21 @@ async function allRows(
 export async function getAllData(): Promise<{
   settings: RawRow | null
   remunerationPeriods: RawRow[]
+  vacationPeriods: RawRow[]
   workDays: RawRow[]
   punches: RawRow[]
 }> {
   await requireUser()
   const supabase = await createClient()
-  const [settings, remunerationPeriods, workDays, punches] = await Promise.all([
+  const [settings, remunerationPeriods, vacationPeriods, workDays, punches] = await Promise.all([
     supabase.from("user_settings").select("*").maybeSingle(),
     allRows("remuneration_periods", "effective_from"),
+    allRows("vacation_periods", "start_date"),
     allRows("work_days", "work_date"),
     allRows("punches", "punched_at"),
   ])
   if (settings.error) throw settings.error
-  return { settings: settings.data, remunerationPeriods, workDays, punches }
+  return { settings: settings.data, remunerationPeriods, vacationPeriods, workDays, punches }
 }
 
 export interface Workspace {
@@ -165,7 +180,7 @@ export interface Workspace {
   /** Local minutes since midnight of `now`. */
   nowMinutes: number
   punches: Punch[]
-  /** Stored days plus the national holidays that have no row of their own. */
+  /** Stored days plus the national holidays and vacation days laid over them. */
   meta: WorkDayMeta[]
   days: DayRecord[]
 }
@@ -173,16 +188,22 @@ export interface Workspace {
 /** Everything a page needs, loaded once per request. */
 export const loadWorkspace = cache(async (): Promise<Workspace> => {
   const user = await requireUser()
-  const [settings, punches, stored] = await Promise.all([getSettings(), getPunches(), getWorkDays()])
+  const [settings, punches, stored, vacations] = await Promise.all([
+    getSettings(),
+    getPunches(),
+    getWorkDays(),
+    getVacationPeriods(),
+  ])
   const now = new Date()
   const today = localDate(now, settings.timezone)
+  // A national holiday or vacation day that was worked is a normal day, unless
+  // a stored row marks the holiday.
+  const punched = new Set(punches.map((p) => p.workDate))
   // Through the end of next year: far enough for any week or month on screen.
-  const meta = withNationalHolidays(
-    stored,
-    NATIONAL_HOLIDAYS_FROM,
-    `${Number(today.slice(0, 4)) + 1}-12-31`,
-    // A national holiday that was worked is a normal day unless a row says otherwise.
-    new Set(punches.map((p) => p.workDate)),
+  const meta = withVacations(
+    withNationalHolidays(stored, NATIONAL_HOLIDAYS_FROM, `${Number(today.slice(0, 4)) + 1}-12-31`, punched),
+    vacations,
+    punched,
   )
   return {
     user,
