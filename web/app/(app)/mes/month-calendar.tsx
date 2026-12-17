@@ -1,4 +1,4 @@
-import { Building2, PartyPopper } from "lucide-react"
+import { Building2, PartyPopper, TreePalm } from "lucide-react"
 import Link from "next/link"
 
 import { eachDay, monthEnd, monthStart, weekdayIndex, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
@@ -45,8 +45,10 @@ export function MonthCalendar({
           // On a phone the cell shows only the day number and colours.
           const summary = [
             formatDayLong(date),
-            record?.isHoliday
-              ? `feriado${nationalHolidayName(date) ? ` (${nationalHolidayName(date)})` : ""}`
+            record?.vacation
+              ? "férias"
+              : record?.isHoliday
+                ? `feriado${nationalHolidayName(date) ? ` (${nationalHolidayName(date)})` : ""}`
               : worked > 0
                 ? minutesToHuman(worked)
                 : "sem horas",
@@ -75,7 +77,9 @@ export function MonthCalendar({
             >
               <span className="flex items-center justify-between text-[11px] font-medium tabular">
                 {Number(date.slice(8))}
-                {record?.isHoliday ? (
+                {record?.vacation ? (
+                  <TreePalm className="size-3 text-holiday" />
+                ) : record?.isHoliday ? (
                   <PartyPopper className="size-3 text-holiday" />
                 ) : record?.workMode === "presencial" ? (
                   <Building2 className="size-3 text-muted-foreground" />

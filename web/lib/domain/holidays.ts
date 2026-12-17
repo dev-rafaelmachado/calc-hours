@@ -4,7 +4,7 @@
 // wins over both, so a holiday can still be forced on or off by hand.
 
 import { addDays, type IsoDate } from "./dates"
-import type { WorkDayMeta, WorkMode } from "./days"
+import type { VacationRange, WorkDayMeta, WorkMode } from "./days"
 
 /**
  * National holidays only apply from this date on. Earlier months are closed and
@@ -74,6 +74,12 @@ export function nationalHolidays(year: number): Map<IsoDate, string> {
 /** The name of the national holiday on this date, whatever the year. */
 export function nationalHolidayName(date: IsoDate): string | null {
   return nationalHolidays(Number(date.slice(0, 4))).get(date) ?? null
+}
+
+/** What to call a day off: "Férias", the national holiday's name or "Feriado". */
+export function dayOffLabel(date: IsoDate, day?: { vacation?: VacationRange | null } | null): string {
+  if (day?.vacation) return "Férias"
+  return nationalHolidayName(date) ?? "Feriado"
 }
 
 /** Whether the calendar makes this date a national holiday that counts by itself. */

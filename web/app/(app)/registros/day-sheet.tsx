@@ -20,7 +20,7 @@ import type { WorkDayMeta } from "@/lib/domain/days"
 import { isNationalHoliday, nationalHolidayName } from "@/lib/domain/holidays"
 import { localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
-import { formatDayLong } from "@/lib/format"
+import { formatDayLong, formatDayShort } from "@/lib/format"
 import { dayHref } from "@/lib/search-params"
 
 const LAST_MINUTE = 23 * 60 + 59
@@ -89,8 +89,9 @@ export function DaySheet({
   const isToday = date === today
   const summary = summarizeDay(punches, { isToday, now })
   const isHoliday = meta?.isHoliday ?? false
+  const vacation = meta?.vacation
   // Only a date that is a holiday by default needs explaining either way.
-  const national = isNationalHoliday(date) ? nationalHolidayName(date) : null
+  const national = !vacation && isNationalHoliday(date) ? nationalHolidayName(date) : null
   const prevHref = dayHref(addDays(date, -1))
   const nextHref = date < today ? dayHref(addDays(date, 1)) : null
 
@@ -165,6 +166,12 @@ export function DaySheet({
               : "Sem batidas"}
             {summary.status === "incomplete" && " · falta uma batida"}
           </SheetDescription>
+          {vacation && (
+            <p className="text-sm text-holiday">
+              Férias de {formatDayShort(vacation.startDate)} a {formatDayShort(vacation.endDate)}: uma
+              batida faz o dia contar como normal. O período fica em Ajustes.
+            </p>
+          )}
           {national && (
             <p className={isHoliday ? "text-sm text-holiday" : "text-sm text-muted-foreground"}>
               {isHoliday
@@ -177,13 +184,16 @@ export function DaySheet({
         </SheetHeader>
         {/* Keyed by day: an open popover or a half-typed time never follows to the next day. */}
         <div key={date} className="flex flex-col gap-5 px-4 pb-6">
-          <WorkDayControls
-            key={`${date}-${meta?.isHoliday}-${meta?.workMode}`}
-            date={date}
-            isHoliday={isHoliday}
-            workMode={meta?.workMode ?? null}
-            className="self-start"
-          />
+          {/* On vacation the day is off by the period, and saving it here would store that. */}
+          {!vacation && (
+            <WorkDayControls
+              key={`${date}-${meta?.isHoliday}-${meta?.workMode}`}
+              date={date}
+              isHoliday={isHoliday}
+              workMode={meta?.workMode ?? null}
+              className="self-start"
+            />
+          )}
           <DayTimeline punches={punches} timeZone={timeZone} now={now} isToday={isToday} />
           <DayPunches date={date} punches={punches} timeZone={timeZone} isToday={isToday} now={now} />
           <AddPunchButton date={date} defaultTime={suggestedTime(punches, isToday, now, timeZone)} />

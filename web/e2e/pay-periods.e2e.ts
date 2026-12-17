@@ -61,6 +61,10 @@ test("saving the daily target leaves the pay rates alone", async ({ page, db }) 
   await page.getByRole("button", { name: "Salvar ajustes" }).click()
   await expect(page.getByText("Configurações salvas")).toBeVisible()
 
+  await page.reload()
+  await expect(page.getByLabel("Horas por dia útil")).toHaveValue("6")
+  await expect(page.getByLabel("Chave PIX")).toHaveValue("chave-de-teste")
+
   await page.goto("/semana?w=2026-09-07")
   await expect(page.getByText("de 30h 00m na semana")).toBeVisible()
   const { data } = await db.client.from("remuneration_periods").select("valor_base")
