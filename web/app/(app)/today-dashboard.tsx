@@ -4,6 +4,7 @@ import { Coffee, Hourglass, Play, Square, TrendingUp, TriangleAlert, Wallet } fr
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useOptimistic, useRef, useState } from "react"
+import { toast } from "sonner"
 
 import { punchNow } from "@/app/actions"
 import { KpiCard } from "@/components/kpi-card"
@@ -17,14 +18,18 @@ import { Progress } from "@/components/ui/progress"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta } from "@/lib/domain/days"
 import { todayProjection } from "@/lib/domain/forecast"
+import { nationalHolidayName } from "@/lib/domain/holidays"
 import { localDate, localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { currentWeekSummary } from "@/lib/domain/week"
 import { formatDayLong, formatDayShort } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** How long the app may sit in the background before its data counts as stale. */
 const STALE_AFTER_MS = 5 * 60_000
+/** An open interval this long earns a nudge to take a break. */
+const LONG_STRETCH_MINUTES = 6 * 60
 
 function useNow(serverNow: string, fast: boolean) {
   const [now, setNow] = useState(() => new Date(serverNow))
@@ -63,6 +68,57 @@ function useFreshWorkspace(today: IsoDate, clientToday: IsoDate) {
     document.addEventListener("visibilitychange", onChange)
     return () => document.removeEventListener("visibilitychange", onChange)
   }, [router])
+}
+
+const TITLE_CLOCK = /^\d{2}:\d{2} · /
+
+/**
+ * Puts the running clock in the tab title, so it shows while working elsewhere.
+ * Checked on every tick because the page title itself arrives with the stream
+ * and would otherwise overwrite a prefix set too early.
+ */
+function useTitleClock(clock: string | null, tick: number) {
+  useEffect(() => {
+    const base = document.title.replace(TITLE_CLOCK, "")
+    const wanted = clock ? `${clock} · ${base}` : base
+    if (document.title !== wanted) document.title = wanted
+  }, [clock, tick])
+  useEffect(
+    () => () => {
+      document.title = document.title.replace(TITLE_CLOCK, "")
+    },
+    [],
+  )
+}
+
+/**
+ * Marks the moment the day's target is met while the page is open: one toast
+ * and one sweep over the progress bar, never again that day.
+ */
+function useGoalCelebration(goalMet: boolean, today: IsoDate) {
+  const shine = useRef<HTMLSpanElement>(null)
+  const wasBelow = useRef(!goalMet)
+  useEffect(() => {
+    if (!goalMet) {
+      wasBelow.current = true
+      return
+    }
+    if (!wasBelow.current) return
+    wasBelow.current = false
+    const key = `hours-commander:goal:${today}`
+    if (localStorage.getItem(key)) return
+    localStorage.setItem(key, "1")
+    toast.success("Meta do dia batida", { description: "O que vier agora é hora extra." })
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    shine.current?.animate(
+      [
+        { transform: "translateX(-100%)", opacity: 1 },
+        { transform: "translateX(300%)", opacity: 1 },
+      ],
+      { duration: 900, easing: "ease-out" },
+    )
+  }, [goalMet, today])
+  return shine
 }
 
 /** Worked time including seconds, for the live clock. */
@@ -111,17 +167,21 @@ export function TodayDashboard({
   const now = useNow(serverNow, working)
   useFreshWorkspace(today, localDate(now, timeZone))
   const { pending, run } = useActionToast()
+  const [punchCount, setPunchCount] = useState(0)
 
   // With an interval left open yesterday the server may file the first punch of
   // the day under yesterday (overnight shift), so there is nothing to predict.
   const yesterdayOpen =
     history.find((d) => d.date === addDays(today, -1))?.status === "incomplete"
   const predictable = serverPunches.length > 0 || !yesterdayOpen
-  const punch = () =>
+  const punch = () => {
+    navigator.vibrate?.(15)
+    setPunchCount((count) => count + 1)
     run(async () => {
       if (predictable) addOptimisticPunch(new Date().toISOString())
       return punchNow()
     })
+  }
 
   const [todayRecord] = buildDayRecords(todayPunches, todayMeta ? [todayMeta] : [], {
     today,
@@ -147,9 +207,21 @@ export function TodayDashboard({
   )
   const lastPunch = sortedPunches.at(-1)
   const pendingDays = history.filter((d) => d.status === "incomplete").slice(-5).reverse()
+  const stretchMinutes =
+    summary.status === "working" && lastInterval
+      ? Math.floor((now.getTime() - Date.parse(lastInterval.start)) / 60_000)
+      : 0
+  const goalMet = !isHoliday && summary.workedMinutes > 0 && projection.remainingMinutes <= 0
+  const shine = useGoalCelebration(goalMet, today)
+  useTitleClock(working ? clockWithSeconds(seconds).slice(0, 5) : null, seconds)
 
   let statusText = "Ainda sem batidas hoje"
-  if (isHoliday) statusText = "Feriado: horas de hoje não contam na meta"
+  if (todayMeta?.vacation)
+    statusText = `Férias até ${formatDayShort(todayMeta.vacation.endDate)}: folga, a menos que você bata ponto`
+  else if (isHoliday)
+    statusText = todayMeta?.automatic
+      ? `${nationalHolidayName(today)}: feriado, a menos que você bata ponto`
+      : `${nationalHolidayName(today) ?? "Feriado"}: horas de hoje não contam na meta`
   else if (summary.status === "working" && lastInterval)
     statusText = `Trabalhando desde ${minutesToClock(localMinutes(lastInterval.start, timeZone))}`
   else if (summary.status === "out" && lastPunch)
@@ -158,16 +230,26 @@ export function TodayDashboard({
   return (
     <div className="flex flex-col gap-6">
       <Card className="relative overflow-visible">
+        {punchCount > 0 && (
+          <span
+            key={punchCount}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 animate-[punch-ring_700ms_ease-out] rounded-[inherit]"
+          />
+        )}
         <CardHeader className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle className="text-2xl font-semibold tracking-tight">Hoje</CardTitle>
             <CardDescription>{formatDayLong(today)}</CardDescription>
           </div>
-          <WorkDayControls
-            date={today}
-            isHoliday={isHoliday}
-            workMode={todayMeta?.workMode ?? null}
-          />
+          {/* On vacation the day is off by the period, and saving it here would store that. */}
+          {!todayMeta?.vacation && (
+            <WorkDayControls
+              date={today}
+              isHoliday={isHoliday}
+              workMode={todayMeta?.workMode ?? null}
+            />
+          )}
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-[1fr_16rem] md:items-end">
           <div className="flex flex-col gap-3">
@@ -182,6 +264,12 @@ export function TodayDashboard({
               />
               {statusText}
             </div>
+            {stretchMinutes >= LONG_STRETCH_MINUTES && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-pending">
+                <Coffee className="size-3.5" />
+                Há {minutesToHuman(stretchMinutes)} sem pausa
+              </p>
+            )}
             <div className="font-mono text-5xl font-semibold tracking-tight tabular sm:text-6xl">
               {clockWithSeconds(seconds)}
             </div>
@@ -199,18 +287,36 @@ export function TodayDashboard({
                 <span className="text-working">meta do dia batida</span>
               )}
             </p>
-            <Progress value={progress} aria-label="Progresso da meta de hoje" className="h-2" />
+            <div className="relative overflow-hidden rounded-full">
+              <Progress
+                value={progress}
+                aria-label="Progresso da meta de hoje"
+                className={cn(
+                  "[&_[data-slot=progress-track]]:h-2",
+                  goalMet && "[&_[data-slot=progress-indicator]]:bg-working",
+                )}
+              />
+              <span
+                ref={shine}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-linear-to-r from-transparent via-white/70 to-transparent opacity-0"
+              />
+            </div>
           </div>
 
           <div className="flex flex-col gap-3">
             <Button
               size="lg"
-              className="h-14 text-base"
+              className="h-14 text-base transition-transform active:scale-[0.98]"
               variant={summary.nextPunch === "out" ? "secondary" : "default"}
               disabled={pending}
               onClick={punch}
             >
-              {summary.nextPunch === "in" ? <Play /> : <Square />}
+              {summary.nextPunch === "in" ? (
+                <Play key="in" className="animate-in duration-200 zoom-in-50 fade-in" />
+              ) : (
+                <Square key="out" className="animate-in duration-200 zoom-in-50 fade-in" />
+              )}
               {summary.nextPunch === "in" ? "Registrar entrada" : "Registrar saída"}
             </Button>
             <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
@@ -301,7 +407,7 @@ export function TodayDashboard({
                 {pendingDays.map((d) => (
                   <Link
                     key={d.date}
-                    href={`/registros?m=${d.date.slice(0, 7)}&d=${d.date}`}
+                    href={dayHref(d.date)}
                     className="flex justify-between rounded-md px-2 py-1 text-sm hover:bg-muted"
                   >
                     {formatDayShort(d.date)}
@@ -339,6 +445,7 @@ function WeekBars({
       worked: record?.isHoliday ? 0 : (record?.workedMinutes ?? 0),
       planned: date >= today ? planned : 0,
       isHoliday: record?.isHoliday ?? false,
+      isVacation: Boolean(record?.vacation),
     }
   })
   const max = Math.max(dayTargetMinutes * 1.25, ...bars.map((b) => Math.max(b.worked, b.planned)), 1)
@@ -359,19 +466,21 @@ function WeekBars({
             <div key={bar.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[10px] text-muted-foreground tabular">
                 {bar.isHoliday
-                  ? "feriado"
+                  ? bar.isVacation
+                    ? "férias"
+                    : "feriado"
                   : minutesToHuman(Math.max(bar.worked, bar.planned)).replace(" ", "")}
               </span>
               <div className="relative w-full flex-1">
                 {bar.planned > bar.worked && (
                   <span
-                    className="absolute inset-x-0 bottom-0 rounded-md border border-dashed border-primary/50 bg-primary/5"
+                    className="absolute inset-x-0 bottom-0 rounded-md border border-dashed border-primary/50 bg-primary/5 transition-[height] duration-500"
                     style={{ height: `${(bar.planned / max) * 100}%` }}
                   />
                 )}
                 <span
                   className={cn(
-                    "absolute inset-x-0 bottom-0 rounded-md bg-primary",
+                    "absolute inset-x-0 bottom-0 origin-bottom animate-[grow-y_500ms_ease-out] rounded-md bg-primary transition-[height] duration-500",
                     bar.date === today && "bg-working",
                     bar.isHoliday && "h-1.5 bg-holiday",
                   )}

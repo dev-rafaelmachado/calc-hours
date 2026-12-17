@@ -189,6 +189,25 @@ describe("planSolidesImport", () => {
     expect(saturday).toMatchObject({ action: "skip", insert: [], deleteIds: [] })
   })
 
+  it("imports a worked national holiday as a normal day", () => {
+    const christmas = parseSolidesTimesheet(
+      "25/12/2026 - Sexta\nTRABALHANDO\n09:00\n12:00\n03:00\nEscolha\n Sede Empresa     Sede Empresa",
+    )
+    expect(christmas[0]).toMatchObject({ isHoliday: false, workMode: "presencial" })
+    // Punches make the day count, so the row written for the mode must not say "holiday".
+    const [day] = planSolidesImport(christmas, [], [], { today: "2026-12-28", timeZone: TZ })
+    expect(day.meta).toEqual({ workDate: "2026-12-25", isHoliday: false, workMode: "presencial" })
+
+    // Marked a holiday by hand: the stored row wins and the day stays one.
+    const [marked] = planSolidesImport(
+      christmas,
+      [],
+      [{ workDate: "2026-12-25", isHoliday: true, workMode: null }],
+      { today: "2026-12-28", timeZone: TZ },
+    )
+    expect(marked.meta).toEqual({ workDate: "2026-12-25", isHoliday: true, workMode: "presencial" })
+  })
+
   it("merges today, dropping manual punches within 5 minutes of an imported one", () => {
     const todayPaste = parseSolidesTimesheet("14/10/2026 - Quarta\nTRABALHANDO\n09:00\n12:00\n03:00\nTRABALHANDO\n13:00")
     const [today] = planSolidesImport(

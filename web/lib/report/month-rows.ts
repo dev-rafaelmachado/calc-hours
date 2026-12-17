@@ -14,10 +14,12 @@ export interface MonthRow {
   modalidade: string
   total: string
   minutes: number
+  /** A day off, holiday or vacation. */
   isHoliday: boolean
+  isVacation: boolean
 }
 
-/** One row per day of the month with punches or marked as holiday. */
+/** One row per day of the month with punches or off (holiday or vacation). */
 export function buildMonthRows(
   month: IsoDate,
   days: DayRecord[],
@@ -37,10 +39,17 @@ export function buildMonthRows(
         diaSemana: weekdayLabel(d.date),
         marcacoes: d.isHoliday ? "" : formatIntervals(byDay.get(d.date) ?? [], timeZone),
         pausas: d.isHoliday ? "" : minutesToDuration(d.breakMinutes),
-        modalidade: d.isHoliday ? "Feriado" : d.workMode ? WORK_MODE_LABELS[d.workMode] : "",
+        modalidade: d.vacation
+          ? "Férias"
+          : d.isHoliday
+            ? "Feriado"
+            : d.workMode
+              ? WORK_MODE_LABELS[d.workMode]
+              : "",
         total: minutesToDuration(minutes),
         minutes,
         isHoliday: d.isHoliday,
+        isVacation: Boolean(d.vacation),
       }
     })
 }

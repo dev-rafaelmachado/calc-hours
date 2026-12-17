@@ -1,10 +1,12 @@
-import { Building2, PartyPopper } from "lucide-react"
+import { Building2, PartyPopper, TreePalm } from "lucide-react"
 import Link from "next/link"
 
 import { eachDay, monthEnd, monthStart, weekdayIndex, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import type { DayRecord } from "@/lib/domain/days"
+import { nationalHolidayName } from "@/lib/domain/holidays"
 import { minutesToHuman } from "@/lib/domain/time"
 import { formatDayLong } from "@/lib/format"
+import { dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 /** Month grid (Monday first) shaded by worked hours against the daily target. */
@@ -43,7 +45,13 @@ export function MonthCalendar({
           // On a phone the cell shows only the day number and colours.
           const summary = [
             formatDayLong(date),
-            record?.isHoliday ? "feriado" : worked > 0 ? minutesToHuman(worked) : "sem horas",
+            record?.vacation
+              ? "férias"
+              : record?.isHoliday
+                ? `feriado${nationalHolidayName(date) ? ` (${nationalHolidayName(date)})` : ""}`
+              : worked > 0
+                ? minutesToHuman(worked)
+                : "sem horas",
             record?.workMode === "presencial" && "presencial",
             incomplete && "falta uma batida",
           ]
@@ -52,7 +60,7 @@ export function MonthCalendar({
           return (
             <Link
               key={date}
-              href={`/registros?m=${date.slice(0, 7)}&d=${date}`}
+              href={dayHref(date)}
               aria-label={summary}
               title={summary}
               className={cn(
@@ -69,7 +77,9 @@ export function MonthCalendar({
             >
               <span className="flex items-center justify-between text-[11px] font-medium tabular">
                 {Number(date.slice(8))}
-                {record?.isHoliday ? (
+                {record?.vacation ? (
+                  <TreePalm className="size-3 text-holiday" />
+                ) : record?.isHoliday ? (
                   <PartyPopper className="size-3 text-holiday" />
                 ) : record?.workMode === "presencial" ? (
                   <Building2 className="size-3 text-muted-foreground" />

@@ -4,13 +4,15 @@ import { cache } from "react"
 
 import type { IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta, type WorkMode } from "@/lib/domain/days"
+import { NATIONAL_HOLIDAYS_FROM, withNationalHolidays } from "@/lib/domain/holidays"
 import { localDate, localMinutes, type Punch, type PunchSource } from "@/lib/domain/punches"
-import type { RemunerationConfig } from "@/lib/domain/remuneration"
+import type { RemunerationPeriod } from "@/lib/domain/remuneration"
+import { withVacations, type VacationPeriod } from "@/lib/domain/vacations"
 import { createClient } from "@/lib/supabase/server"
 
 import { requireUser, type CurrentUser } from "./auth"
 
-export interface Settings extends RemunerationConfig {
+export interface Settings {
   dayTargetMinutes: number
   timezone: string
   pixKey: string
@@ -20,10 +22,6 @@ export interface Settings extends RemunerationConfig {
 const DEFAULT_SETTINGS: Settings = {
   dayTargetMinutes: 480,
   timezone: "America/Sao_Paulo",
-  valorBase: 0,
-  valorHora: 0,
-  valorBonus: 0,
-  valorAuxTransporte: 0,
   pixKey: "",
   solidesLastSyncAt: null,
 }
@@ -40,13 +38,39 @@ export const getSettings = cache(async (): Promise<Settings> => {
   return {
     dayTargetMinutes: data.day_target_minutes,
     timezone: data.timezone,
-    valorBase: Number(data.valor_base),
-    valorHora: Number(data.valor_hora),
-    valorBonus: Number(data.valor_bonus),
-    valorAuxTransporte: Number(data.valor_aux_transporte),
     pixKey: data.pix_key ?? "",
     solidesLastSyncAt: data.solides_last_sync_at,
   }
+})
+
+/** Pay rates by the month they start to apply, oldest first. */
+export const getRemunerationPeriods = cache(async (): Promise<RemunerationPeriod[]> => {
+  await requireUser()
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("remuneration_periods")
+    .select("effective_from, valor_base, valor_hora, valor_bonus, valor_aux_transporte")
+    .order("effective_from")
+  if (error) throw error
+  return data.map((r) => ({
+    effectiveFrom: r.effective_from,
+    valorBase: Number(r.valor_base),
+    valorHora: Number(r.valor_hora),
+    valorBonus: Number(r.valor_bonus),
+    valorAuxTransporte: Number(r.valor_aux_transporte),
+  }))
+})
+
+/** Vacation periods, oldest first. */
+export const getVacationPeriods = cache(async (): Promise<VacationPeriod[]> => {
+  await requireUser()
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("vacation_periods")
+    .select("id, start_date, end_date, note")
+    .order("start_date")
+  if (error) throw error
+  return data.map((r) => ({ id: r.id, startDate: r.start_date, endDate: r.end_date, note: r.note }))
 })
 
 interface PunchRow {
@@ -86,23 +110,31 @@ export const getPunches = cache(async (from?: IsoDate, to?: IsoDate): Promise<Pu
 export const getWorkDays = cache(async (): Promise<WorkDayMeta[]> => {
   await requireUser()
   const supabase = await createClient()
-  const rows: { work_date: string; is_holiday: boolean; work_mode: WorkMode | null }[] = []
+  const rows: { work_date: string; is_holiday: boolean; work_mode: WorkMode | null; note: string | null }[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await supabase
       .from("work_days")
-      .select("work_date, is_holiday, work_mode")
+      .select("work_date, is_holiday, work_mode, note")
       .order("work_date")
       .range(offset, offset + PAGE_SIZE - 1)
     if (error) throw error
     rows.push(...data)
     if (data.length < PAGE_SIZE) break
   }
-  return rows.map((r) => ({ workDate: r.work_date, isHoliday: r.is_holiday, workMode: r.work_mode }))
+  return rows.map((r) => ({
+    workDate: r.work_date,
+    isHoliday: r.is_holiday,
+    workMode: r.work_mode,
+    note: r.note,
+  }))
 })
 
 type RawRow = Record<string, unknown>
 
-async function allRows(table: "punches" | "work_days", orderBy: string): Promise<RawRow[]> {
+async function allRows(
+  table: "punches" | "work_days" | "remuneration_periods" | "vacation_periods",
+  orderBy: string,
+): Promise<RawRow[]> {
   const supabase = await createClient()
   const rows: RawRow[] = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -121,18 +153,22 @@ async function allRows(table: "punches" | "work_days", orderBy: string): Promise
 /** Every row the user owns, with all columns, for the JSON backup. */
 export async function getAllData(): Promise<{
   settings: RawRow | null
+  remunerationPeriods: RawRow[]
+  vacationPeriods: RawRow[]
   workDays: RawRow[]
   punches: RawRow[]
 }> {
   await requireUser()
   const supabase = await createClient()
-  const [settings, workDays, punches] = await Promise.all([
+  const [settings, remunerationPeriods, vacationPeriods, workDays, punches] = await Promise.all([
     supabase.from("user_settings").select("*").maybeSingle(),
+    allRows("remuneration_periods", "effective_from"),
+    allRows("vacation_periods", "start_date"),
     allRows("work_days", "work_date"),
     allRows("punches", "punched_at"),
   ])
   if (settings.error) throw settings.error
-  return { settings: settings.data, workDays, punches }
+  return { settings: settings.data, remunerationPeriods, vacationPeriods, workDays, punches }
 }
 
 export interface Workspace {
@@ -144,6 +180,7 @@ export interface Workspace {
   /** Local minutes since midnight of `now`. */
   nowMinutes: number
   punches: Punch[]
+  /** Stored days plus the national holidays and vacation days laid over them. */
   meta: WorkDayMeta[]
   days: DayRecord[]
 }
@@ -151,9 +188,23 @@ export interface Workspace {
 /** Everything a page needs, loaded once per request. */
 export const loadWorkspace = cache(async (): Promise<Workspace> => {
   const user = await requireUser()
-  const [settings, punches, meta] = await Promise.all([getSettings(), getPunches(), getWorkDays()])
+  const [settings, punches, stored, vacations] = await Promise.all([
+    getSettings(),
+    getPunches(),
+    getWorkDays(),
+    getVacationPeriods(),
+  ])
   const now = new Date()
   const today = localDate(now, settings.timezone)
+  // A national holiday or vacation day that was worked is a normal day, unless
+  // a stored row marks the holiday.
+  const punched = new Set(punches.map((p) => p.workDate))
+  // Through the end of next year: far enough for any week or month on screen.
+  const meta = withVacations(
+    withNationalHolidays(stored, NATIONAL_HOLIDAYS_FROM, `${Number(today.slice(0, 4)) + 1}-12-31`, punched),
+    vacations,
+    punched,
+  )
   return {
     user,
     settings,
