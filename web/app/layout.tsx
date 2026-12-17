@@ -13,9 +13,13 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Hours Commander", template: "%s · Hours Commander" },
   description: "Controle de jornada por batidas, com previsão da semana e relatório mensal.",
+  applicationName: "Hours Commander",
+  appleWebApp: { capable: true, title: "Hours Commander", statusBarStyle: "default" },
 }
 
 export const viewport: Viewport = {
+  // Lets the bottom bar reach the edge and pad itself with the safe-area inset.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },

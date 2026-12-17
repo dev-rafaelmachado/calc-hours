@@ -42,7 +42,7 @@ function buildHorasSheet(ws: ExcelJS.Worksheet, rows: MonthRow[]) {
       r.pausas,
       r.modalidade,
       r.total,
-      r.isHoliday ? "Sim" : "Não",
+      r.isHoliday && !r.isVacation ? "Sim" : "Não",
     ])
     row.eachCell({ includeEmpty: true }, (cell) => {
       cell.border = BORDER
