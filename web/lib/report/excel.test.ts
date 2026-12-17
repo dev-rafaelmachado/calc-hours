@@ -66,4 +66,27 @@ describe("buildMonthlyReport", () => {
     expect(lastRow.getCell(1).value).toBe("Chave PIX")
     expect(lastRow.getCell(2).value).toBe("chave-pix-teste")
   })
+
+  it("lists a vacation day as Férias, not as a holiday", async () => {
+    const meta = [
+      {
+        workDate: "2026-10-15",
+        isHoliday: true,
+        workMode: null,
+        vacation: { startDate: "2026-10-15", endDate: "2026-10-16" },
+      },
+    ]
+    const days = buildDayRecords([], meta, { today: "2026-10-20", now: new Date(), timeZone: TZ })
+    const config = { valorBase: 1000, valorHora: 10, valorBonus: 0, valorAuxTransporte: 0 }
+    const buffer = await buildMonthlyReport({
+      rows: buildMonthRows("2026-10-01", days, [], TZ),
+      config,
+      breakdown: remunerationBreakdown(days, "2026-10-01", config, 480, { bonusApplied: false }),
+      pixKey: "",
+    })
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer)
+    const row = (workbook.getWorksheet("Horas")!.getRow(2).values as unknown[]).slice(1)
+    expect(row).toEqual(["15/10/2026", "Quinta", "", "", "Férias", "00:00", "Não"])
+  })
 })
