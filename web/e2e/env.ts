@@ -39,4 +39,8 @@ export const E2E_LOGOUT_USER = { email: "e2e-logout@example.test", password: "e2
 /** Docker container of the local database (supabase_db_<project_id>). */
 export const DB_CONTAINER = "supabase_db_calc-hours"
 /** Migrations that build the current schema on an empty database, in order. */
-export const SCHEMA_FILES = ["20261014_punches.sql", "20261130_remuneration_periods.sql"]
+export const SCHEMA_FILES = [
+  "20261014_punches.sql",
+  "20261130_remuneration_periods.sql",
+  "20261217_vacation_periods.sql",
+]

@@ -61,7 +61,7 @@ export const test = base.extend<{ db: Db }, { userId: string }>({
       client,
       userId,
       async reset() {
-        for (const table of ["punches", "work_days", "user_settings", "remuneration_periods"]) {
+        for (const table of ["punches", "work_days", "user_settings", "remuneration_periods", "vacation_periods"]) {
           check(await client.from(table).delete().eq("user_id", userId))
         }
       },
