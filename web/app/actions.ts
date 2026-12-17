@@ -6,8 +6,10 @@ import { z } from "zod"
 
 import { requireUser } from "@/lib/data/auth"
 import { getPunches, getSettings, getWorkDays } from "@/lib/data/repository"
-import { addDays } from "@/lib/domain/dates"
+import { addDays, diffDays } from "@/lib/domain/dates"
 import type { WorkMode } from "@/lib/domain/days"
+import { isDefaultWorkDay, isHolidayByDefault, isNationalHoliday } from "@/lib/domain/holidays"
+import { formatDateBr } from "@/lib/format"
 import { formatIntervals } from "@/lib/format-punches"
 import { parsePunchesCsv } from "@/lib/import/csv"
 import { parseSolidesTimesheet, planSolidesImport, type DayAction } from "@/lib/import/solides"
@@ -177,6 +179,23 @@ export async function restorePunch(input: z.input<typeof restoreInput>): Promise
   return { ok: true, message: "Batida restaurada" }
 }
 
+/**
+ * Whether the day has punches. Only a national holiday needs the answer, to
+ * know if it is a holiday by default, so other days skip the query.
+ */
+async function dayHasPunches(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  date: string,
+): Promise<boolean> {
+  if (!isNationalHoliday(date)) return false
+  const { count, error } = await supabase
+    .from("punches")
+    .select("id", { count: "exact", head: true })
+    .eq("work_date", date)
+  if (error) throw error
+  return (count ?? 0) > 0
+}
+
 const workDayInput = z.object({
   date: isoDate,
   isHoliday: z.boolean(),
@@ -190,19 +209,72 @@ export async function saveWorkDay(input: z.input<typeof workDayInput>): Promise<
   const { date, isHoliday, workMode } = parsed.data
 
   const supabase = await createClient()
-  const { error } =
-    !isHoliday && workMode === null
-      ? await supabase.from("work_days").delete().eq("work_date", date)
-      : await supabase.from("work_days").upsert({
-          user_id: user.id,
-          work_date: date,
-          is_holiday: isHoliday,
-          work_mode: workMode,
-          updated_at: new Date().toISOString(),
-        })
+  const { data: stored, error: readError } = await supabase
+    .from("work_days")
+    .select("note")
+    .eq("work_date", date)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar o dia.")
+  const hasPunches = await dayHasPunches(supabase, date)
+
+  // The note is left out of the upsert, so the stored one stays as it is.
+  const { error } = isDefaultWorkDay({ date, isHoliday, workMode, note: stored?.note, hasPunches })
+    ? await supabase.from("work_days").delete().eq("work_date", date)
+    : await supabase.from("work_days").upsert({
+        user_id: user.id,
+        work_date: date,
+        is_holiday: isHoliday,
+        work_mode: workMode,
+        updated_at: new Date().toISOString(),
+      })
   if (error) return fail(error, "Não foi possível salvar o dia.")
   refresh()
   return { ok: true, message: "Dia atualizado" }
+}
+
+const dayNoteInput = z.object({
+  date: isoDate,
+  note: z.string().trim().max(200, "Observação longa demais (máx. 200 caracteres)"),
+})
+
+/** Free text about a day; an empty note clears it. */
+export async function saveDayNote(input: z.input<typeof dayNoteInput>): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = dayNoteInput.safeParse(input)
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const { date, note } = parsed.data
+
+  const supabase = await createClient()
+  const { data: stored, error: readError } = await supabase
+    .from("work_days")
+    .select("is_holiday, work_mode")
+    .eq("work_date", date)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar a observação.")
+
+  // A day without a row follows the calendar: writing one must not change
+  // whether it is a holiday.
+  const hasPunches = await dayHasPunches(supabase, date)
+  const day = {
+    date,
+    isHoliday: stored?.is_holiday ?? isHolidayByDefault(date, hasPunches),
+    workMode: (stored?.work_mode ?? null) as WorkMode | null,
+    note,
+    hasPunches,
+  }
+  const { error } = isDefaultWorkDay(day)
+    ? await supabase.from("work_days").delete().eq("work_date", date)
+    : await supabase.from("work_days").upsert({
+        user_id: user.id,
+        work_date: date,
+        is_holiday: day.isHoliday,
+        work_mode: day.workMode,
+        note: note || null,
+        updated_at: new Date().toISOString(),
+      })
+  if (error) return fail(error, "Não foi possível salvar a observação.")
+  refresh()
+  return { ok: true, message: note ? "Observação salva" : "Observação removida" }
 }
 
 const MAX_CSV_BYTES = 1_000_000
@@ -373,10 +445,6 @@ export async function saveSettings(
   const parsed = z
     .object({
       dayTargetHours: z.coerce.number().min(0).max(24),
-      valorBase: money,
-      valorHora: money,
-      valorBonus: money,
-      valorAuxTransporte: money,
       pixKey: z.string().trim().max(200),
     })
     .safeParse(Object.fromEntries(formData))
@@ -387,14 +455,118 @@ export async function saveSettings(
   const { error } = await supabase.from("user_settings").upsert({
     user_id: user.id,
     day_target_minutes: Math.round(s.dayTargetHours * 60),
-    valor_base: s.valorBase,
-    valor_hora: s.valorHora,
-    valor_bonus: s.valorBonus,
-    valor_aux_transporte: s.valorAuxTransporte,
     pix_key: s.pixKey || null,
     updated_at: new Date().toISOString(),
   })
   if (error) return fail(error, "Não foi possível salvar as configurações.")
   refresh()
   return { ok: true, message: "Configurações salvas" }
+}
+
+const periodMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido")
+
+/** Creates the rates that apply from a month on, or rewrites the ones of that month. */
+export async function saveRemunerationPeriod(
+  _: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = z
+    .object({
+      effectiveMonth: periodMonth,
+      valorBase: money,
+      valorHora: money,
+      valorBonus: money,
+      valorAuxTransporte: money,
+    })
+    .safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const p = parsed.data
+
+  const supabase = await createClient()
+  const { error } = await supabase.from("remuneration_periods").upsert({
+    user_id: user.id,
+    effective_from: `${p.effectiveMonth}-01`,
+    valor_base: p.valorBase,
+    valor_hora: p.valorHora,
+    valor_bonus: p.valorBonus,
+    valor_aux_transporte: p.valorAuxTransporte,
+    updated_at: new Date().toISOString(),
+  })
+  if (error) return fail(error, "Não foi possível salvar a remuneração.")
+  refresh()
+  return { ok: true, message: "Remuneração salva" }
+}
+
+export async function deleteRemunerationPeriod(effectiveFrom: string): Promise<ActionResult> {
+  await requireUser()
+  const parsed = isoDate.safeParse(effectiveFrom)
+  if (!parsed.success) return { ok: false, error: "Vigência inválida." }
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from("remuneration_periods")
+    .delete()
+    .eq("effective_from", parsed.data)
+  if (error) return fail(error, "Não foi possível remover a vigência.")
+  refresh()
+  return { ok: true, message: "Vigência removida" }
+}
+
+/** Longer than this is almost surely a typo in the year. */
+const MAX_VACATION_DAYS = 366
+
+/** Adds a vacation period; one that overlaps another is refused. */
+export async function saveVacationPeriod(
+  _: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = z
+    .object({
+      startDate: isoDate,
+      endDate: isoDate,
+      note: z.string().trim().max(200, "Observação longa demais (máx. 200 caracteres)").default(""),
+    })
+    .refine((v) => v.endDate >= v.startDate, "O fim tem que ser no dia do início ou depois.")
+    .refine(
+      (v) => diffDays(v.endDate, v.startDate) < MAX_VACATION_DAYS,
+      "Período longo demais (máx. 1 ano). Confira o ano das datas.",
+    )
+    .safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const { startDate, endDate, note } = parsed.data
+
+  const supabase = await createClient()
+  const { data: overlap, error: readError } = await supabase
+    .from("vacation_periods")
+    .select("start_date, end_date")
+    .lte("start_date", endDate)
+    .gte("end_date", startDate)
+    .limit(1)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar as férias.")
+  if (overlap) {
+    return {
+      ok: false,
+      error: `Já há férias de ${formatDateBr(overlap.start_date)} a ${formatDateBr(overlap.end_date)} nesse período.`,
+    }
+  }
+
+  const { error } = await supabase
+    .from("vacation_periods")
+    .insert({ user_id: user.id, start_date: startDate, end_date: endDate, note: note || null })
+  if (error) return fail(error, "Não foi possível salvar as férias.")
+  refresh()
+  return { ok: true, message: `Férias de ${formatDateBr(startDate)} a ${formatDateBr(endDate)} salvas` }
+}
+
+export async function deleteVacationPeriod(id: number): Promise<ActionResult> {
+  await requireUser()
+  const parsed = z.number().int().positive().safeParse(id)
+  if (!parsed.success) return { ok: false, error: "Férias inválidas." }
+  const supabase = await createClient()
+  const { error } = await supabase.from("vacation_periods").delete().eq("id", parsed.data)
+  if (error) return fail(error, "Não foi possível remover as férias.")
+  refresh()
+  return { ok: true, message: "Férias removidas" }
 }

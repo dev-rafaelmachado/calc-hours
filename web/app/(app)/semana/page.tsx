@@ -20,6 +20,7 @@ import {
 import { loadWorkspace } from "@/lib/data/repository"
 import { addDays, eachDay, weekdayIndex, weekStart } from "@/lib/domain/dates"
 import { holidaySet, WORK_MODE_LABELS } from "@/lib/domain/days"
+import { dayOffLabel } from "@/lib/domain/holidays"
 import { todayProjection } from "@/lib/domain/forecast"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { previousWeeksDebt, weekTargetMinutes } from "@/lib/domain/week"
@@ -184,7 +185,9 @@ async function WeekContent({ searchParams }: Pick<PageProps<"/semana">, "searchP
                           {formatWeekdayShort(date)}
                         </Link>
                         <div className="mt-1 flex gap-1">
-                          {record?.isHoliday && <Badge className="bg-holiday/15 text-holiday">Feriado</Badge>}
+                          {record?.isHoliday && (
+                            <Badge className="bg-holiday/15 text-holiday">{dayOffLabel(date, record)}</Badge>
+                          )}
                           {record?.workMode && <Badge variant="outline">{WORK_MODE_LABELS[record.workMode]}</Badge>}
                           {record?.status === "incomplete" && (
                             <Badge className="bg-pending/15 text-pending">Incompleto</Badge>

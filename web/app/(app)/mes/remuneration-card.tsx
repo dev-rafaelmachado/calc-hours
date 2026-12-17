@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import type { RemunerationBreakdown } from "@/lib/domain/remuneration"
-import { formatCurrency, formatHours } from "@/lib/format"
+import { formatCurrency, formatHours, formatMonth } from "@/lib/format"
 
 /** Copies what goes into the invoice or the bank app; the clipboard may refuse. */
 async function copy(text: string, done: string) {
@@ -29,12 +29,15 @@ export function RemunerationCard({
   withBonus,
   configured,
   pixKey,
+  ratesSince,
 }: {
   month: string
   withoutBonus: RemunerationBreakdown
   withBonus: RemunerationBreakdown
   configured: boolean
   pixKey: string
+  /** First day of the month these rates started, when there is more than one period. */
+  ratesSince: string | null
 }) {
   const [bonus, setBonus] = useState(false)
   const b = bonus ? withBonus : withoutBonus
@@ -62,7 +65,13 @@ export function RemunerationCard({
         <CardTitle>Remuneração estimada</CardTitle>
         <CardDescription>
           {configured ? (
-            "Prévia do valor da nota fiscal do mês."
+            <>
+              Prévia do valor da nota fiscal do mês.
+              {ratesSince &&
+                (ratesSince < "2001-01-01"
+                  ? " Com os valores iniciais."
+                  : ` Com os valores em vigor desde ${formatMonth(ratesSince).toLowerCase()}.`)}
+            </>
           ) : (
             <>
               Configure os valores em{" "}

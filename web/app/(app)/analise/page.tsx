@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { loadWorkspace } from "@/lib/data/repository"
+import { getRemunerationPeriods, loadWorkspace } from "@/lib/data/repository"
 import {
   analyticsRange,
   closedDays,
@@ -35,6 +35,7 @@ import {
   type PeriodPreset,
 } from "@/lib/domain/analytics"
 import { WEEKDAY_LABELS } from "@/lib/domain/dates"
+import { ratesFor } from "@/lib/domain/remuneration"
 import { minutesToClock, minutesToDuration, minutesToHuman } from "@/lib/domain/time"
 import { formatCurrency, formatDateBr, formatDayShort, formatMonth, formatMonthShort, formatWeekdayShort } from "@/lib/format"
 import { buildInsights } from "@/lib/insights"
@@ -68,8 +69,8 @@ export default function AnalysisPage({ searchParams }: PageProps<"/analise">) {
 }
 
 async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "searchParams">) {
-  const [ws, params] = await Promise.all([loadWorkspace(), searchParams])
-  const { dayTargetMinutes, valorHora } = ws.settings
+  const [ws, periods, params] = await Promise.all([loadWorkspace(), getRemunerationPeriods(), searchParams])
+  const { dayTargetMinutes } = ws.settings
   const preset = PERIOD_PRESETS.find((p) => p === params.p) ?? DEFAULT_PRESET
   const range = analyticsRange(preset, ws.today, ws.days)
   const filter = <PeriodFilter value={preset} presets={PERIOD_PRESETS} />
@@ -107,7 +108,11 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
   const splitByMode =
     (modes.presencial?.days ?? 0) >= MIN_MODE_DAYS && (modes.home_office?.days ?? 0) >= MIN_MODE_DAYS
   const multiYear = range.from.slice(0, 4) !== range.to.slice(0, 4)
-  const money = (minutes: number) => formatCurrency((minutes / 60) * valorHora)
+  // Each month's balance is valued at the hourly rate in force in that month.
+  const adjustment = (m: { month: string; balanceMinutes: number }) =>
+    (m.balanceMinutes / 60) * (ratesFor(periods, m.month)?.valorHora ?? 0)
+  const totalAdjustment = formatCurrency(months.reduce((sum, m) => sum + adjustment(m), 0))
+  const hasHourRate = periods.some((p) => p.valorHora > 0)
 
   return (
     <>
@@ -130,7 +135,7 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
             icon={Scale}
             value={signedDuration(summary.balanceMinutes)}
             tone={summary.balanceMinutes >= 0 ? "positive" : "warning"}
-            hint={valorHora > 0 ? `≈ ${money(summary.balanceMinutes)} pelo valor-hora atual` : "horas menos a meta"}
+            hint={hasHourRate ? `≈ ${totalAdjustment} pelo valor-hora de cada mês` : "horas menos a meta"}
           />
           <KpiCard
             label="Média por dia"
@@ -189,7 +194,7 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
             <CardTitle>Mês a mês</CardTitle>
             <CardDescription>
               Médias calculadas sobre os dias fechados.
-              {valorHora > 0 && " O ajuste usa o valor-hora atual."}
+              {hasHourRate && " O ajuste usa o valor-hora em vigor em cada mês."}
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
@@ -205,7 +210,7 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
                   <TableHead className="hidden text-right md:table-cell">Saída</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Pausa</TableHead>
                   <TableHead className="hidden text-right lg:table-cell">Presencial</TableHead>
-                  {valorHora > 0 && <TableHead className="hidden text-right lg:table-cell">Ajuste</TableHead>}
+                  {hasHourRate && <TableHead className="hidden text-right lg:table-cell">Ajuste</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -231,9 +236,9 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
                     </TableCell>
                     <HabitCells stats={m.habits} />
                     <TableCell className="hidden text-right font-mono tabular lg:table-cell">{m.presencialDays}</TableCell>
-                    {valorHora > 0 && (
+                    {hasHourRate && (
                       <TableCell className="hidden text-right font-mono tabular lg:table-cell">
-                        {money(m.balanceMinutes)}
+                        {formatCurrency(adjustment(m))}
                       </TableCell>
                     )}
                   </TableRow>
@@ -258,9 +263,9 @@ async function AnalysisContent({ searchParams }: Pick<PageProps<"/analise">, "se
                   <TableCell className="hidden text-right font-mono tabular lg:table-cell">
                     {summary.workedDaysByMode.presencial}
                   </TableCell>
-                  {valorHora > 0 && (
+                  {hasHourRate && (
                     <TableCell className="hidden text-right font-mono tabular lg:table-cell">
-                      {money(summary.balanceMinutes)}
+                      {totalAdjustment}
                     </TableCell>
                   )}
                 </TableRow>

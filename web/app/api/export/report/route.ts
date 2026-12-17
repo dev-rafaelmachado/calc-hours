@@ -1,22 +1,17 @@
 import type { NextRequest } from "next/server"
 
-import { loadWorkspace } from "@/lib/data/repository"
+import { getRemunerationPeriods, loadWorkspace } from "@/lib/data/repository"
 import { monthStart } from "@/lib/domain/dates"
-import { remunerationBreakdown } from "@/lib/domain/remuneration"
+import { NO_RATES, ratesFor, remunerationBreakdown } from "@/lib/domain/remuneration"
 import { buildMonthlyReport } from "@/lib/report/excel"
 import { buildMonthRows } from "@/lib/report/month-rows"
 import { monthParam } from "@/lib/search-params"
 
 export async function GET(request: NextRequest) {
-  const ws = await loadWorkspace()
+  const [ws, periods] = await Promise.all([loadWorkspace(), getRemunerationPeriods()])
   const { settings } = ws
   const month = monthParam(request.nextUrl.searchParams.get("m") ?? undefined, monthStart(ws.today))
-  const config = {
-    valorBase: settings.valorBase,
-    valorHora: settings.valorHora,
-    valorBonus: settings.valorBonus,
-    valorAuxTransporte: settings.valorAuxTransporte,
-  }
+  const config = ratesFor(periods, month) ?? NO_RATES
   const breakdown = remunerationBreakdown(ws.days, month, config, settings.dayTargetMinutes, {
     bonusApplied: request.nextUrl.searchParams.get("bonus") === "1",
   })

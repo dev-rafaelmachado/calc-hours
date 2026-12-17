@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress"
 import { addDays, weekStart, WEEKDAY_SHORT, type IsoDate } from "@/lib/domain/dates"
 import { buildDayRecords, type DayRecord, type WorkDayMeta } from "@/lib/domain/days"
 import { todayProjection } from "@/lib/domain/forecast"
+import { nationalHolidayName } from "@/lib/domain/holidays"
 import { localDate, localMinutes, summarizeDay, type Punch } from "@/lib/domain/punches"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { currentWeekSummary } from "@/lib/domain/week"
@@ -215,7 +216,12 @@ export function TodayDashboard({
   useTitleClock(working ? clockWithSeconds(seconds).slice(0, 5) : null, seconds)
 
   let statusText = "Ainda sem batidas hoje"
-  if (isHoliday) statusText = "Feriado: horas de hoje não contam na meta"
+  if (todayMeta?.vacation)
+    statusText = `Férias até ${formatDayShort(todayMeta.vacation.endDate)}: folga, a menos que você bata ponto`
+  else if (isHoliday)
+    statusText = todayMeta?.automatic
+      ? `${nationalHolidayName(today)}: feriado, a menos que você bata ponto`
+      : `${nationalHolidayName(today) ?? "Feriado"}: horas de hoje não contam na meta`
   else if (summary.status === "working" && lastInterval)
     statusText = `Trabalhando desde ${minutesToClock(localMinutes(lastInterval.start, timeZone))}`
   else if (summary.status === "out" && lastPunch)
@@ -236,11 +242,14 @@ export function TodayDashboard({
             <CardTitle className="text-2xl font-semibold tracking-tight">Hoje</CardTitle>
             <CardDescription>{formatDayLong(today)}</CardDescription>
           </div>
-          <WorkDayControls
-            date={today}
-            isHoliday={isHoliday}
-            workMode={todayMeta?.workMode ?? null}
-          />
+          {/* On vacation the day is off by the period, and saving it here would store that. */}
+          {!todayMeta?.vacation && (
+            <WorkDayControls
+              date={today}
+              isHoliday={isHoliday}
+              workMode={todayMeta?.workMode ?? null}
+            />
+          )}
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-[1fr_16rem] md:items-end">
           <div className="flex flex-col gap-3">
@@ -436,6 +445,7 @@ function WeekBars({
       worked: record?.isHoliday ? 0 : (record?.workedMinutes ?? 0),
       planned: date >= today ? planned : 0,
       isHoliday: record?.isHoliday ?? false,
+      isVacation: Boolean(record?.vacation),
     }
   })
   const max = Math.max(dayTargetMinutes * 1.25, ...bars.map((b) => Math.max(b.worked, b.planned)), 1)
@@ -456,7 +466,9 @@ function WeekBars({
             <div key={bar.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[10px] text-muted-foreground tabular">
                 {bar.isHoliday
-                  ? "feriado"
+                  ? bar.isVacation
+                    ? "férias"
+                    : "feriado"
                   : minutesToHuman(Math.max(bar.worked, bar.planned)).replace(" ", "")}
               </span>
               <div className="relative w-full flex-1">
