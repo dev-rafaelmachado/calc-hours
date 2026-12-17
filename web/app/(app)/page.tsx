@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
-import { Suspense } from "react"
 
+import { PageReveal } from "@/components/page-reveal"
 import { Skeleton } from "@/components/ui/skeleton"
 import { loadWorkspace } from "@/lib/data/repository"
 
@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Hoje" }
 
 export default function TodayPage() {
   return (
-    <Suspense fallback={<TodaySkeleton />}>
+    <PageReveal fallback={<TodaySkeleton />}>
       <TodayContent />
-    </Suspense>
+    </PageReveal>
   )
 }
 

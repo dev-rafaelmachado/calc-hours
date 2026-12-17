@@ -1,10 +1,10 @@
 import { CalendarClock, Hourglass, Scale, TrendingUp } from "lucide-react"
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Suspense } from "react"
 
 import { KpiCard } from "@/components/kpi-card"
 import { PageHeader } from "@/components/page-header"
+import { PageReveal } from "@/components/page-reveal"
 import { PeriodNav } from "@/components/period-nav"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -20,12 +20,13 @@ import {
 import { loadWorkspace } from "@/lib/data/repository"
 import { addDays, eachDay, weekdayIndex, weekStart } from "@/lib/domain/dates"
 import { holidaySet, WORK_MODE_LABELS } from "@/lib/domain/days"
+import { dayOffLabel } from "@/lib/domain/holidays"
 import { todayProjection } from "@/lib/domain/forecast"
 import { minutesToClock, minutesToHuman } from "@/lib/domain/time"
 import { previousWeeksDebt, weekTargetMinutes } from "@/lib/domain/week"
 import { formatDayShort, formatWeekdayShort } from "@/lib/format"
 import { formatIntervals, groupByWorkDate } from "@/lib/format-punches"
-import { dateParam } from "@/lib/search-params"
+import { dateParam, dayHref } from "@/lib/search-params"
 import { cn } from "@/lib/utils"
 
 import { WeekChart } from "./week-chart"
@@ -35,9 +36,9 @@ export const metadata: Metadata = { title: "Semana" }
 
 export default function WeekPage({ searchParams }: PageProps<"/semana">) {
   return (
-    <Suspense fallback={<WeekSkeleton />}>
+    <PageReveal fallback={<WeekSkeleton />}>
       <WeekContent searchParams={searchParams} />
-    </Suspense>
+    </PageReveal>
   )
 }
 
@@ -180,11 +181,13 @@ async function WeekContent({ searchParams }: Pick<PageProps<"/semana">, "searchP
                   {weekDays.map(({ date, record }) => (
                     <TableRow key={date} className={cn(date === ws.today && "bg-primary/5")}>
                       <TableCell className="whitespace-nowrap">
-                        <Link href={`/registros?m=${date.slice(0, 7)}&d=${date}`} className="font-medium hover:underline">
+                        <Link href={dayHref(date)} className="font-medium hover:underline">
                           {formatWeekdayShort(date)}
                         </Link>
                         <div className="mt-1 flex gap-1">
-                          {record?.isHoliday && <Badge className="bg-holiday/15 text-holiday">Feriado</Badge>}
+                          {record?.isHoliday && (
+                            <Badge className="bg-holiday/15 text-holiday">{dayOffLabel(date, record)}</Badge>
+                          )}
                           {record?.workMode && <Badge variant="outline">{WORK_MODE_LABELS[record.workMode]}</Badge>}
                           {record?.status === "incomplete" && (
                             <Badge className="bg-pending/15 text-pending">Incompleto</Badge>

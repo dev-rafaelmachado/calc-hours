@@ -5,6 +5,7 @@ import { test as base, expect } from "@playwright/test"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { addDays, weekdayIndex } from "../lib/domain/dates"
+import { isNationalHoliday } from "../lib/domain/holidays"
 import { localDate, zonedInstant } from "../lib/domain/punches"
 import { parseHHMM } from "../lib/domain/time"
 
@@ -15,11 +16,12 @@ export const TZ = "America/Sao_Paulo"
 /** Today in São Paulo, like the app computes it. */
 export const today = () => localDate(new Date(), TZ)
 
-/** The `count` most recent weekdays before today, oldest first. */
+/** The `count` most recent working days before today, oldest first. */
 export function pastWeekdays(count: number, before = today()): string[] {
   const out: string[] = []
   for (let d = addDays(before, -1); out.length < count; d = addDays(d, -1)) {
-    if (weekdayIndex(d) < 5) out.unshift(d)
+    // A national holiday counts no hours, so it cannot stand in for a worked day.
+    if (weekdayIndex(d) < 5 && !isNationalHoliday(d)) out.unshift(d)
   }
   return out
 }
@@ -29,6 +31,8 @@ export interface Db {
   userId: string
   reset(): Promise<void>
   seedDay(date: string, times: string[], meta?: { holiday?: boolean; mode?: "presencial" | "home_office" }): Promise<void>
+  /** Pay rates that apply from the first day of a month on. */
+  seedPeriod(effectiveFrom: string, rates: { base: number; hora: number; bonus?: number; transporte?: number }): Promise<void>
   countPunches(): Promise<number>
 }
 
@@ -57,7 +61,7 @@ export const test = base.extend<{ db: Db }, { userId: string }>({
       client,
       userId,
       async reset() {
-        for (const table of ["punches", "work_days", "user_settings"]) {
+        for (const table of ["punches", "work_days", "user_settings", "remuneration_periods", "vacation_periods"]) {
           check(await client.from(table).delete().eq("user_id", userId))
         }
       },
@@ -84,6 +88,18 @@ export const test = base.extend<{ db: Db }, { userId: string }>({
             }),
           )
         }
+      },
+      async seedPeriod(effectiveFrom, rates) {
+        check(
+          await client.from("remuneration_periods").insert({
+            user_id: userId,
+            effective_from: effectiveFrom,
+            valor_base: rates.base,
+            valor_hora: rates.hora,
+            valor_bonus: rates.bonus ?? 0,
+            valor_aux_transporte: rates.transporte ?? 0,
+          }),
+        )
       },
       async countPunches() {
         const { count, error } = await client

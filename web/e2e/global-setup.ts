@@ -1,5 +1,5 @@
 // Prepares the local database: applies the schema (idempotent) and makes sure
-// the test user exists.
+// the test users exist.
 
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -7,7 +7,7 @@ import path from "node:path"
 
 import { createClient } from "@supabase/supabase-js"
 
-import { DB_CONTAINER, E2E_USER, localSupabase, SCHEMA_FILES } from "./env"
+import { DB_CONTAINER, E2E_LOGOUT_USER, E2E_USER, localSupabase, SCHEMA_FILES } from "./env"
 
 const MIGRATIONS_DIR = path.resolve(__dirname, "../../scripts/migrations")
 
@@ -29,6 +29,8 @@ export default async function globalSetup() {
   )
 
   const admin = createClient(url, secretKey, { auth: { persistSession: false } })
-  const { error } = await admin.auth.admin.createUser({ ...E2E_USER, email_confirm: true })
-  if (error && error.code !== "email_exists") throw error
+  for (const user of [E2E_USER, E2E_LOGOUT_USER]) {
+    const { error } = await admin.auth.admin.createUser({ ...user, email_confirm: true })
+    if (error && error.code !== "email_exists") throw error
+  }
 }
