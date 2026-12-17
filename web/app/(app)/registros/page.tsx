@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 
 import { DaySheet } from "./day-sheet"
 import { ImportDialog } from "./import-dialog"
+import { VacationDialog } from "./vacation-dialog"
 
 export const metadata: Metadata = { title: "Registros" }
 
@@ -55,6 +56,7 @@ async function RecordsContent({ searchParams }: Pick<PageProps<"/registros">, "s
         description="Toque num dia para ver, corrigir ou completar as batidas."
         actions={
           <>
+            <VacationDialog today={ws.today} />
             <ImportDialog referenceMonday={weekStart(ws.today)} />
             <PeriodNav
               label={formatMonth(month)}

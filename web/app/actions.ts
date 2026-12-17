@@ -6,9 +6,10 @@ import { z } from "zod"
 
 import { requireUser } from "@/lib/data/auth"
 import { getPunches, getSettings, getWorkDays } from "@/lib/data/repository"
-import { addDays } from "@/lib/domain/dates"
+import { addDays, diffDays } from "@/lib/domain/dates"
 import type { WorkMode } from "@/lib/domain/days"
 import { isDefaultWorkDay, isHolidayByDefault, isNationalHoliday } from "@/lib/domain/holidays"
+import { formatDateBr } from "@/lib/format"
 import { formatIntervals } from "@/lib/format-punches"
 import { parsePunchesCsv } from "@/lib/import/csv"
 import { parseSolidesTimesheet, planSolidesImport, type DayAction } from "@/lib/import/solides"
@@ -509,4 +510,63 @@ export async function deleteRemunerationPeriod(effectiveFrom: string): Promise<A
   if (error) return fail(error, "Não foi possível remover a vigência.")
   refresh()
   return { ok: true, message: "Vigência removida" }
+}
+
+/** Longer than this is almost surely a typo in the year. */
+const MAX_VACATION_DAYS = 366
+
+/** Adds a vacation period; one that overlaps another is refused. */
+export async function saveVacationPeriod(
+  _: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const user = await requireUser()
+  const parsed = z
+    .object({
+      startDate: isoDate,
+      endDate: isoDate,
+      note: z.string().trim().max(200, "Observação longa demais (máx. 200 caracteres)").default(""),
+    })
+    .refine((v) => v.endDate >= v.startDate, "O fim tem que ser no dia do início ou depois.")
+    .refine(
+      (v) => diffDays(v.endDate, v.startDate) < MAX_VACATION_DAYS,
+      "Período longo demais (máx. 1 ano). Confira o ano das datas.",
+    )
+    .safeParse(Object.fromEntries(formData))
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message }
+  const { startDate, endDate, note } = parsed.data
+
+  const supabase = await createClient()
+  const { data: overlap, error: readError } = await supabase
+    .from("vacation_periods")
+    .select("start_date, end_date")
+    .lte("start_date", endDate)
+    .gte("end_date", startDate)
+    .limit(1)
+    .maybeSingle()
+  if (readError) return fail(readError, "Não foi possível salvar as férias.")
+  if (overlap) {
+    return {
+      ok: false,
+      error: `Já há férias de ${formatDateBr(overlap.start_date)} a ${formatDateBr(overlap.end_date)} nesse período.`,
+    }
+  }
+
+  const { error } = await supabase
+    .from("vacation_periods")
+    .insert({ user_id: user.id, start_date: startDate, end_date: endDate, note: note || null })
+  if (error) return fail(error, "Não foi possível salvar as férias.")
+  refresh()
+  return { ok: true, message: `Férias de ${formatDateBr(startDate)} a ${formatDateBr(endDate)} salvas` }
+}
+
+export async function deleteVacationPeriod(id: number): Promise<ActionResult> {
+  await requireUser()
+  const parsed = z.number().int().positive().safeParse(id)
+  if (!parsed.success) return { ok: false, error: "Férias inválidas." }
+  const supabase = await createClient()
+  const { error } = await supabase.from("vacation_periods").delete().eq("id", parsed.data)
+  if (error) return fail(error, "Não foi possível remover as férias.")
+  refresh()
+  return { ok: true, message: "Férias removidas" }
 }
