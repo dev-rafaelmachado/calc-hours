@@ -132,7 +132,7 @@ export const getWorkDays = cache(async (): Promise<WorkDayMeta[]> => {
 type RawRow = Record<string, unknown>
 
 async function allRows(
-  table: "punches" | "work_days" | "remuneration_periods",
+  table: "punches" | "work_days" | "remuneration_periods" | "vacation_periods",
   orderBy: string,
 ): Promise<RawRow[]> {
   const supabase = await createClient()
@@ -154,19 +154,21 @@ async function allRows(
 export async function getAllData(): Promise<{
   settings: RawRow | null
   remunerationPeriods: RawRow[]
+  vacationPeriods: RawRow[]
   workDays: RawRow[]
   punches: RawRow[]
 }> {
   await requireUser()
   const supabase = await createClient()
-  const [settings, remunerationPeriods, workDays, punches] = await Promise.all([
+  const [settings, remunerationPeriods, vacationPeriods, workDays, punches] = await Promise.all([
     supabase.from("user_settings").select("*").maybeSingle(),
     allRows("remuneration_periods", "effective_from"),
+    allRows("vacation_periods", "start_date"),
     allRows("work_days", "work_date"),
     allRows("punches", "punched_at"),
   ])
   if (settings.error) throw settings.error
-  return { settings: settings.data, remunerationPeriods, workDays, punches }
+  return { settings: settings.data, remunerationPeriods, vacationPeriods, workDays, punches }
 }
 
 export interface Workspace {
